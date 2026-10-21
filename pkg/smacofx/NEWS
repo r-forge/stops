@@ -1,3 +1,7 @@
+Version 1.26-0
+
+- Fixed bugs in spmds and spmdda that did not register the nu argument for weightmat. Removed type = "ordinal" from SPMDS and SPMDDA.  
+
 Version 1.25-0
 
 - Added invisible return values to all plots method. Updaetd print methods to take a digits arguments. 

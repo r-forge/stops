@@ -1,6 +1,8 @@
-#' Local MDS of Chen and Buja
+#' Local MDS (Chen and Buja Style) 
 #'
-#' This function minimizes the Local MDS Stress of Chen & Buja (2006) via gradient descent. This is a ratio metric scaling method. 
+#' This function minimizes the Local MDS Stress of Chen & Buja (2009) via gradient descent. This is a ratio metric scaling method. 
+#'
+#' This should not be confused with Local MDS of Venna and Kaski (2006) as implemented in \code{\link[cops]{localmds}}.
 #' 
 #' @param delta dissimilarity or distance matrix, dissimilarity or distance data frame or 'dist' object. All non-diagonal entries must be positive. 
 #' @param k the k neighbourhood parameter

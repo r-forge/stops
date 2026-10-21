@@ -1,6 +1,6 @@
 #' Extended Curvilinear (Power) Component Analysis aka Sparsified (POST-) Multidimensional Scaling (SPMDS or SMDS) either as self-organizing or not
 #'
-#' An implementation of extended CLPCA which is a sparsified version of (POST-)MDS by quasi-majorization with ratio, interval and ordinal optimal scaling for dissimilarities and optional power transformations. This is inspired by curvilinear component analysis but works differently: It finds an initial weightmatrix where w_ij(X^0)=0 if d_ij(X^0)>tau and fits a POST-MDS with these weights. Then in each successive iteration step, the weightmat is recalculated so that w_ij(X^(n+1))=0 if d_ij(X^(n+1))>tau. 
+#' An implementation of extended CLPCA which is a sparsified version of (POST-)MDS by quasi-majorization with ratio, interval and spline optimal scaling for dissimilarities and optional power transformations. This is inspired by curvilinear component analysis but works differently: It finds an initial weightmatrix where w_ij(X^0)=0 if d_ij(X^0)>tau and fits a POST-MDS with these weights. Then in each successive iteration step, the weightmat is recalculated so that w_ij(X^(n+1))=0 if d_ij(X^(n+1))>tau. 
 #'
 #' There are a wrappers 'smds' and 'eCLCA'  where the exponents are 1. The neighborhood parameter tau is kept fixed in 'spmds', 'smds', 'eCLCA' and 'eCLPCA'. The functions 'so_spmds', 'so_eCLPCA' and 'so_smds', 'so_eCLCA' implement a self-organising principle, where the model is repeatedly fitted for a decreasing sequence of taus.
 #' 
@@ -10,10 +10,10 @@
 #' @param nu exponent of the power of the weighting matrix; defaults to 1 which is also the setup for 'smds'. 
 #' @param tau the boundary/neighbourhood parameter(s) (called lambda in the original paper). For 'spmds' and 'smds' it is supposed to be a numeric scalar (if a sequence is supplied the maximum is taken as tau) and all the transformed fitted distances exceeding tau are set to 0 via the weightmat (assignment can change between iterations). It defaults to the 25\% quantile of the explictly normalized (power transformed) delta. For 'so_spmds' tau is supposed to be either a user supplied decreasing sequence of taus or if a scalar the maximum tau from which a decreasing sequence of taus is generated automatically as 'seq(from=tau,to=tau/epochs,length.out=epochs)' and then used in sequence. We recommend not to use the defaults! 
 #' @param type what type of MDS to fit. Currently one of "ratio", "interval", "mspline" or "ordinal". Default is "ratio".
-#' @param ties the handling of ties for ordinal (nonmetric) MDS. Possible are "primary" (default), "secondary" or "tertiary".
+#' @param ties  not used.
 #' @param spline.degree Degree of the spline for ‘mspline’ MDS type
 #' @param spline.intKnots Number of interior knots of the spline for ‘mspline’ MDS type
-#' @param weightmat a matrix of finite weights. 
+#' @param weightmat a symmetric matrix of finite weights. If any non-finite values including NA are encountered we set them to 0 internally.  
 #' @param init starting configuration. If NULL (default) we fit a full rstress model.
 #' @param ndim dimension of the configuration; defaults to 2
 #' @param acc numeric accuracy of the iteration. Default is 1e-8.
@@ -38,8 +38,8 @@
 #' \item nobj: Number of objects
 #' \item type: Type of MDS model
 #' \item weightmat: weighting matrix as supplied
-#' \item stress.m: Default stress (stress-1^2)
-#' \item tweightmat: transformed weighting matrix; it is weightmat but containing all the 0s for the distances set to 0.
+#' \item stress.m: Default stress (square of stress 1, explicitly normalized stress)
+#' \item tweightmat: transformed weighting matrix; it is weightmat^nu and containing all the 0s for the distances set to 0.
 #' \item trace: if 'traceIt=TRUE' a vector with the iteration progress
 #'}
 #'
@@ -98,28 +98,29 @@ spmds <- function (delta, lambda=1, kappa=1, nu=1, tau, type="ratio", ties="prim
     r <- kappa/2
     ## -- Setup for MDS type
     if(missing(type)) type <- "ratio"
-    type <- match.arg(type, c("ratio", "interval", "ordinal", "mspline","spline"),several.ok = FALSE)
-    if(type %in% c("ordinal","mspline")) lambda <- 1 #We dont allow powers for dissimilarities in nonmetric and spline MDS
+    type <- match.arg(type, c("ratio", "interval", "mspline","spline"),several.ok = FALSE) #no ordinal allowed
     #    "mspline"), several.ok = FALSE)
     trans <- type
     typo <- type
     if (trans=="ratio"){
     trans <- "none"
     }
-    else if (trans=="ordinal" & ties=="primary"){
-    trans <- "ordinalp"
-    typo <- "ordinal (primary)"
-   } else if(trans=="ordinal" & ties=="secondary"){
-    trans <- "ordinals"
-    typo <- "ordinal (secondary)"
-  } else if(trans=="ordinal" & ties=="tertiary"){
-    trans <- "ordinalt"
-    typo <- "ordinal (tertiary)"
-  } else if(trans=="spline"){
+#    else if (trans=="ordinal" & ties=="primary"){
+#    trans <- "ordinalp"
+#    typo <- "ordinal (primary)"
+#   } else if(trans=="ordinal" & ties=="secondary"){
+#    trans <- "ordinals"
+#    typo <- "ordinal (secondary)"
+#  } else if(trans=="ordinal" & ties=="tertiary"){
+#    trans <- "ordinalt"
+#    typo <- "ordinal (tertiary)"
+ if(trans=="spline"){
     trans <- "mspline"
     type <- "mspline"
     typo <- "mspline"
-  }
+ }
+   if(type %in% c("mspline", "spline")) lambda <- 1 #We dont allow powers for dissimilarities in nonmetric and spline MDS
+  
     n <- nrow (delta)
     normi <- 0.5
     ##normi <- n #if normi=n we can use the iord structure in plot.smacofP
@@ -130,9 +131,10 @@ spmds <- function (delta, lambda=1, kappa=1, nu=1, tau, type="ratio", ties="prim
     labos <- rownames(delta) #labels
     deltaorig <- delta
     delta <- delta^lambda
-    weightmato <- weightmat
-    weightmat <- weightmat^nu
+    weightmato <- weightmat #this gets returned as supplied
+    weightmat <- weightmato^nu
     weightmat[!is.finite(weightmat)] <- 0
+    diag(weightmat) <- 0
     delta <- delta / enorm (delta, weightmat)
     if(missing(tau)) tau <- stats::quantile(delta,0.25)
     if(length(tau)>1)
@@ -141,7 +143,7 @@ spmds <- function (delta, lambda=1, kappa=1, nu=1, tau, type="ratio", ties="prim
         tau <- min(tau)
     }
     if(tau<=0) stop("tau must be positive.")
-    if(verbose>0) cat(paste("Fitting",type,"spmds with lambda=",lambda, "kappa=",kappa,"nu=",nu, "and tau=",tau,"\n"))
+    if(verbose>0) cat(paste("Fitting",type,"spmds with lambda =",lambda, "kappa =",kappa,"nu =",nu, "and tau =",tau,"\n"))
     disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = spline.intKnots, spline.degree = spline.degree)
     ## Add an intercept to the spline base transformation
     if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
@@ -157,7 +159,7 @@ spmds <- function (delta, lambda=1, kappa=1, nu=1, tau, type="ratio", ties="prim
     nn <- diag (n)
     dold <- sqdist (xold) #squared distances
     doldpow <- mkPower(dold,kappa/2)# distances^kappa
-    weightmat[doldpow>tau] <- 0 ##CCA penalty
+    weightmat[doldpow>tau] <- 0 ##  CCA penalty
     ##first optimal scaling
     eold <- as.dist(mkPower(dold,r))
     dhat <- smacof::transform(eold, disobj, w = as.dist(weightmat), normq = normi)
@@ -171,8 +173,9 @@ spmds <- function (delta, lambda=1, kappa=1, nu=1, tau, type="ratio", ties="prim
     tracev <- NULL
     if(isTRUE(traceIt)) tracev <- rep(NA,itmax)
     ## Optimizing
+    ## Optimization scheme X|W -> W|X -> stress -> X|W etc.  
     repeat {
-      if(tau<=min(doldpow[lower.tri(doldpow)])) stop("Current tau is lower than the smallest fitted distance (so all distances are set to 0). Increase tau.")
+      if(tau <= min(doldpow[lower.tri(doldpow)])) stop("Current tau is lower than the smallest fitted distance (so all distances are set to 0). Increase tau.")
       p1 <- mkPower (dold, r - 1)
       p2 <- mkPower (dold, (2 * r) - 1)
  
@@ -192,11 +195,10 @@ spmds <- function (delta, lambda=1, kappa=1, nu=1, tau, type="ratio", ties="prim
       dnew <- sqdist (xnew)
       dnewpow <- mkPower(dnew,kappa/2)
       ### We always set the 0 freshly, so it is possible that a w_{ij} can change from 0 to >0 again
-      weightmat <- weightmato #new
-      ## or should we never change the 0 back once it was found? I'm sure that then the algorithm is majorizing this objective; it also coincides with the above if the d_{ij} are monotonically decreasing.
-      ## test this 
+      weightmat <- weightmato^nu  #Changed this on 20/11/26 was a bug where we did not take the exponent
       weightmat[!is.finite(weightmat)] <- 0
-      weightmat[dnewpow>tau] <- 0
+      diag(weightmat) <-  0
+      weightmat[dnewpow > tau] <- 0 ## CCA penalty
       ##optimal scaling
       e <- as.dist(mkPower(dnew,r)) #I need the dist(x) here for interval
       dhat2 <- smacof::transform(e, disobj, w = as.dist(weightmat), normq = normi)  ## dhat update
@@ -292,7 +294,7 @@ smds <- function(delta, tau, type="ratio", ties="primary", weightmat=1-diag(nrow
     type <- match.arg(type, c("ratio", "interval", "ordinal","mspline","spline"), several.ok = FALSE)
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
     if(!isSymmetric(delta)) stop("delta is not symmetric.\n")
-    weightmato <- weightmat
+    weightmato <- weightmat #so this can get returned as supplied
     weightmat[!is.finite(weightmat)] <- 0
     if(missing(tau)) tau <- stats::quantile((delta/enorm(delta,weightmat)),0.25)
     out <- spmds(delta=delta, lambda=1, kappa=1, nu=1, tau=tau, type=type, ties=ties, weightmat=weightmato, init=init, ndim=ndim, acc=acc, itmax=itmax, verbose=verbose, principal=principal,traceIt=traceIt,  spline.degree=spline.degree, spline.intKnots=spline.intKnots)

@@ -43,7 +43,7 @@
 #' \item type: Type of MDS model
 #' \item weightmat: weighting matrix as supplied
 #' \item stress.m: Default stress (stress-1^2)
-#' \item tweightmat: transformed weighting matrix; it is weightmat but containing all the 0s for the distances set to 0.
+#' \item tweightmat: transformed weighting matrix; it is weightmat^nu but containing all the 0s for the distances set to 0.
 #' \item trace: if 'traceIt=TRUE' a vector with the iteration progress
 #'}
 #'
