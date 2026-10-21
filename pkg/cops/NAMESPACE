@@ -17,6 +17,10 @@ export(cops)
 export(copsc)
 export(copstressMin)
 export(ljoptim)
+export(lmdsvk)
+export(localmds)
+export(localpostmds)
+export(lpostmds)
 export(pcops)
 export(phidistance)
 import(cordillera)
@@ -28,6 +32,10 @@ importFrom(analogue,distance)
 importFrom(cmaes,cma_es)
 importFrom(crs,snomadr)
 importFrom(dfoptim,hjk)
+importFrom(graDiEnt,
+  GetAlgoParams,
+  optim_SQGDE
+)
 importFrom(minqa,newuoa)
 importFrom(nloptr,
   direct,
@@ -58,6 +66,7 @@ importFrom(stats,
   coef,
   dist,
   optim,
+  quantile,
   runif,
   sd,
   uniroot

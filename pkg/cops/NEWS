@@ -1,3 +1,6 @@
+Version 1.17-0:
+  - Added local mds of the Venna & Kaski kind and the generalization local post-mds.
+
 Version 1.16-0:
   - Added invisible return values to plot methods. Added digits argument to print methods.
 
