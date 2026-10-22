@@ -59,7 +59,8 @@
 #' 
 #' @examples
 #' dis<-smacof::morse
-#' res<-lpostmds(dis, type = "interval", rho = 0.5, kappa = 2, lambda = 2,tau = 0.3, itmax = 100) #use higher itmax
+#' res<-lpostmds(dis, type = "interval", rho = 0.5, kappa = 2,
+#'               lambda = 2,tau = 0.3, itmax = 100) #use higher itmax
 #' res
 #' summary(res)
 #' plot(res)
