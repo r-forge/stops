@@ -1,5 +1,5 @@
 ## Test environments
-* local Linux Mint 22.1 install, R 4.5.1
+* local Linux Mint 22.3 install, R 4.6.1
 * win-builder (devel, release, oldrel)
 
 ## R CMD check results (via devtools::check())
@@ -18,5 +18,8 @@ Author field differs from that derived from Authors@R
 
 I'm not sure about this NOTE, there is only an Authors@R field in the DESCRIPTION file.
 
+The DOI in the CITATION is for a new JSS publication that will be registered after publication on CRAN.
+
 ## Downstream dependencies
 I have also run R CMD check on downstream dependencies of smacofx. All packages passed.
+

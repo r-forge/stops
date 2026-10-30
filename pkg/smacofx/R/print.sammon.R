@@ -4,7 +4,7 @@
 #' @param x an object of class \code{"sammon"} or \code{"summary.sammon"}
 #' @param digits integer; number of significant digits used for printing.
 #' @param ... further arguments passed to or from other methods.
-print.sammon <- function(x, digits = max(4L, getOption("digits") - 4L), ...)
+print.sammon <- function(x, digits = max(2L, getOption("digits") - 2L), ...)
     {
     cat("\nCall: ")
     print(x$call)

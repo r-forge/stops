@@ -4,12 +4,13 @@
 #' 
 #' @param x an object of class optics
 #' @param ... additional arguments passed to print
-#' 
+#' @return No value just called for side effect. Retunrs the object invisibly.
 #' @export
 print.cordillera <- function(x,...)
     {
       out <- c(raw=x$raw,normed=x$normed)
       print(out)
+      invisible(x)
     }
 
 #' @export
@@ -28,6 +29,7 @@ print.summary.cordillera <- function(x,...)
         cat("\n")
         cat("   Raw OC:",x$raw,"\n","  Normalization:",x$normalization,"\n","  Normed OC:",x$normed,"\n")
         cat("\n")
+        invisible(x)
     }
 
 #' Plot method for OPTICS Cordilleras 
@@ -55,6 +57,7 @@ plot.cordillera <- function(x,colbp="lightgrey",coll="black",liwd=1.5,legend=FAL
             newpoints <- rep(c(max(tmp),min(tmp)),length.out=length(tmp))
             graphics::lines(x=bp,y=tmp,col=coll,lwd=liwd,...)
             if(legend) graphics::legend("topright",legend="OC",col=coll,lty=1)
+            invisible(x)
      }
 
 
