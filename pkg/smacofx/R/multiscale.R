@@ -82,8 +82,8 @@ multiscale <- function (delta, type=c("ratio","interval"), weightmat, init=NULL,
     labos <- rownames(delta) #labels
     
     deltaorig <- delta
-   # delta <- log(delta)
-    delta <- delta^r #Other way of defining the multiscale dissimilarities; we approximate it with ^r and r->0. Turned out this is more accurate than doing log(delta) as we would get an additional term in the stress function, artifically lowering the stress.  
+    delta <- log(delta)
+   # delta <- delta^r #Other way of defining the multiscale dissimilarities; we approximate it with ^r and r->0. Turned out this is more accurate than doing log(delta) as we would get an additional term in the stress function, artifically lowering the stress.  
     diag(delta) <- 0 #making main diagonal 0.
     if(any(delta<0)) stop("Nonnegative delta after transformation. Input different dissimilarities.\n")
     #weightmato <- weightmat
