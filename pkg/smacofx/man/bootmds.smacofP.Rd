@@ -2,7 +2,7 @@
 % Please edit documentation in R/bootmds.smacofP.R
 \name{bootmds.smacofP}
 \alias{bootmds.smacofP}
-\title{MDS Bootstrap for smacofP objects}
+\title{MDS Bootstrap method for smacofP objects}
 \usage{
 \method{bootmds}{smacofP}(
   object,

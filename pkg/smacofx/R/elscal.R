@@ -1,9 +1,9 @@
-#' Elastic Scaling  SMACOF
+#' elscal: Elastic Scaling MDS with SMACOF
 #'
-#' An implementation to minimize elastic scaling stress by majorization with ratio and interval optimal scaling. Uses a repeat loop.
+#' An implementation to minimize elastic scaling stress by majorization with ratio, interval, ordinal and spline optimal scaling. Uses SMACOF. 
 #' 
 #' @param delta dist object or a symmetric, numeric data.frame or matrix of distances
-#' @param type what type of MDS to fit. Currently one of "ratio" and "interval". Default is "ratio".
+#' @param type what type of MDS to fit. Currently one of "ratio", "interval" or "spline". Default is "ratio".
 #' @param weightmat a matrix of finite weights
 #' @param init starting configuration
 #' @param ndim dimension of the configuration; defaults to 2
@@ -11,7 +11,10 @@
 #' @param itmax maximum number of iterations. Default is 10000.
 #' @param verbose should iteration output be printed; if > 1 then yes
 #' @param principal If 'TRUE', principal axis transformation is applied to the final configuration
-#' 
+#' @param ties handling of ties for ordinal MDS. Default is "primary".
+#' @param spline.degree Degree of the spline for 'mspline' or 'spline' MDS type.
+#' @param spline.intKnots Number of interior knots of the spline for 'mspline' or 'spline'  MDS type.
+#'
 #' @return a 'smacofP' object (inheriting from smacofB, see \code{\link[smacof]{smacofSym}}). It is a list with the components
 #' \itemize{
 #' \item delta: Observed untransformed dissimilarities
@@ -43,21 +46,38 @@
 #' plot(res)
 #' 
 #' @export
-elscal <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE,principal=FALSE) {
+elscal <- function (delta, type=c("ratio","interval","ordinal","mspline","spline"), weightmat=NULL, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE, principal=FALSE, ties = "primary", spline.intKnots = 2, spline.degree = 2) {
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
-    if(missing(weightmat))  weightmat <- 1-diag(nrow(delta))
+    if(is.null(weightmat))  weightmat <- 1-diag(nrow(delta))
     if(!isSymmetric(delta)) stop("Delta is not symmetric.\n")
     if(inherits(weightmat,"dist") || is.data.frame(weightmat)) weightmat <- as.matrix(weightmat)
     if(!isSymmetric(weightmat)) stop("weightmat is not symmetric.\n")
     r <- 0.5
     ## -- Setup for MDS type
     if(missing(type)) type <- "ratio"
-    type <- match.arg(type, c("ratio", "interval"),several.ok = FALSE)
+    type <- match.arg(type, c("ratio", "interval","ordinal","mspline","spline"),several.ok = FALSE)
     trans <- type
     typo <- type
     if (trans=="ratio"){
     trans <- "none"
     }
+    if (trans=="ordinal" & ties=="primary"){
+    trans <- "ordinalp"
+    typo <- "ordinal (primary)"
+    }
+    if(trans=="ordinal" & ties=="secondary"){
+    trans <- "ordinals"
+    typo <- "ordinal (secondary)"
+    }
+    if(trans=="ordinal" & ties=="tertiary"){
+    trans <- "ordinalt"
+    typo <- "ordinal (tertiary)"
+    }
+ if(trans=="spline"){
+    trans <- "mspline"
+    type <- "mspline"
+    typo <- "mspline"
+ }
     if(verbose>0) cat(paste("Minimizing",type,"elastic scaling stress","\n"))    
     n <- nrow (delta)
     p <- ndim
@@ -66,13 +86,16 @@ elscal <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndi
     if(is.null(rownames(delta))) rownames(delta) <- 1:n 
     labos <- rownames(delta) #labels
     weightmatorig <- weightmat #back up weightmat 
+
     deltaorig <- delta #backup delta
     weightmato <- weightmat
     ##Check out Sammonmap for explanations on the weighting
     delta <- delta / enorm (delta, weightmat)
     weightmat <- weightmato/mkPower(delta,2) #elastic weighting #1
     weightmat[!is.finite(weightmat)] <- 0
-    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = 2, spline.degree = 2)
+    diag(weightmat) <- 0
+    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = spline.intKnots, spline.degree = spline.degree)
+    if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
     deltaold <- delta
     itel <- 1
     ##Starting Configs
@@ -82,12 +105,9 @@ elscal <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndi
     xold <- xold / enorm (xold) 
     n <- nrow (xold)
     nn <- diag (n)
-    dold <- sqdist (xold) #Was bug: can be lower than 0
-    #dold[dold<0] <- 0 
+    dold <- sqdist (xold) 
    ##first optimal scaling
     eold <- as.dist(mkPower(dold,r))
-    #weightmat <- weightmato/mkPower(delta,2) #elastic weighting #2
-    #weightmat[!is.finite(weightmat)] <- 1
     dhat <- smacof::transform(eold, disobj, w = as.dist(weightmat), normq = 0.5) #calculate dhats
     dhatt <- dhat$res 
     dhatd <- structure(dhatt, Size = n, call = quote(as.dist.default(m=b)), class = "dist", Diag = FALSE, Upper = FALSE)
@@ -157,7 +177,7 @@ elscal <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndi
       sold <- snew
       aold <- anew
     }
-    xnew <- xnew/enorm(xnew) #TODO: Check in smacof whether I need this 
+    xnew <- xnew/enorm(xnew) 
     ## relabeling as they were removed in the optimal scaling
     rownames(delta) <- labos
     attr(xnew,"dimnames")[[1]] <- rownames(delta)
@@ -186,7 +206,12 @@ elscal <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndi
     }
     #stressen <- sum(weightmat*(doute-delta)^2)
     if(verbose>1) cat("***Stress:",snew, "; Stress 1 (default reported):",sqrt(snew))  
-    out <- list(delta=deltaorig, dhat=delta, confdist=dout, iord=dhat2$iord.prim, conf = xnew, stress=sqrt(snew), spp=spp,  ndim=p, weightmat=weightmatorig, resmat=resmat, rss=rss, init=xstart, model="Elastic Scaling",  niter = itel, nobj = dim(xnew)[1], type = type, call=match.call(), stress.m=snew, alpha = anew, sigma = snew,tdelta=deltaold, parameters=c(kappa=1,lambda=1), pars=c(kappa=1,lambda=1), theta=c(kappa=1,lambda=1),tweightmat=weightmat)
+    out <- list(delta=deltaorig, dhat=delta, confdist=dout, iord=dhat2$iord.prim, conf = xnew, stress=sqrt(snew), spp=spp,  ndim=p, weightmat=weightmatorig, resmat=resmat, rss=rss, init=xstart, model="ELSCAL",  niter = itel, nobj = dim(xnew)[1], type = type, call=match.call(), stress.m=snew, alpha = anew, sigma = snew,tdelta=deltaold, parameters=c(kappa=1,lambda=1), pars=c(kappa=1,lambda=1), theta=c(kappa=1,lambda=1),tweightmat=weightmat)
     class(out) <- c("smacofP","smacofB","smacof")
     out
   }
+
+#' @export
+#' @rdname elscal
+elscalmds <- elscal
+

@@ -11,7 +11,7 @@ spp(dhat, confdist, weightmat)
 
 \item{confdist}{a dist object or symmetric matrix of fitted distances}
 
-\item{weightmat}{dist objetc or symmetric matrix of weights}
+\item{weightmat}{dist object or symmetric matrix of weights}
 }
 \value{
 a list

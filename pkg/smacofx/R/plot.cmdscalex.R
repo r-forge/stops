@@ -1,7 +1,7 @@
-
 #'@importFrom graphics plot abline lines text identify legend points hist
 #'@importFrom stats predict loess lm 
 #'@export
+#'@rdname plot.smacofP
 plot.cmdscalex <- function(x, plot.type = "confplot", plot.dim = c(1, 2), col, label.conf = list(label = TRUE, pos = 3, col = 1, cex = 0.8), hull.conf = list(hull = FALSE, col = 1, lwd = 1, ind = NULL), identify = FALSE, type = "p", cex=0.5, pch = 20, asp = 1, main, xlab, ylab, xlim, ylim, col.hist=NULL, legend=TRUE, legpos, loess=TRUE,...)
     {
 

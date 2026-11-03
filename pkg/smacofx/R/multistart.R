@@ -1,4 +1,4 @@
-#' Multistart MDS function
+#' multistart: Multistart MDS function
 #'
 #' For different starting configurations, this function fits a series of PS models given in object or call and returns the one with the lowest stress overall. The starting configuirations can be supplied or are generated internally.
 #'

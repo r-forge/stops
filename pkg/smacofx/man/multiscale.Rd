@@ -2,15 +2,43 @@
 % Please edit documentation in R/multiscale.R
 \name{multiscale}
 \alias{multiscale}
-\title{Multiscale SMACOF}
+\alias{multiscalemds}
+\alias{mlmds}
+\title{multiscale: Multiscale MDS with optimal scaling and SMACOF}
 \usage{
 multiscale(
   delta,
   type = c("ratio", "interval"),
-  weightmat,
+  weightmat = NULL,
   init = NULL,
   ndim = 2,
-  acc = 1e-06,
+  acc = 1e-08,
+  itmax = 10000,
+  verbose = FALSE,
+  kappa = 0.01,
+  principal = FALSE
+)
+
+multiscalemds(
+  delta,
+  type = c("ratio", "interval"),
+  weightmat = NULL,
+  init = NULL,
+  ndim = 2,
+  acc = 1e-08,
+  itmax = 10000,
+  verbose = FALSE,
+  kappa = 0.01,
+  principal = FALSE
+)
+
+mlmds(
+  delta,
+  type = c("ratio", "interval"),
+  weightmat = NULL,
+  init = NULL,
+  ndim = 2,
+  acc = 1e-08,
   itmax = 10000,
   verbose = FALSE,
   kappa = 0.01,
@@ -18,9 +46,9 @@ multiscale(
 )
 }
 \arguments{
-\item{delta}{dist object or a symmetric, numeric data.frame or matrix of distances. Warning: these will get transformed to the log scale, so make sure that log(delta)>=0.}
+\item{delta}{dist object or a symmetric, numeric data.frame or matrix of distances.}
 
-\item{type}{what optimal scaling type of MDS to fit. Currently one of "ratio" or "interval". Default is "ratio".}
+\item{type}{what optimal scaling type of MDS to fit. Currently one of "ratio" and "interval". Default is "ratio".}
 
 \item{weightmat}{a matrix of finite weights}
 
@@ -28,13 +56,13 @@ multiscale(
 
 \item{ndim}{dimension of the configuration; defaults to 2}
 
-\item{acc}{numeric accuracy of the iteration. Default is 1e-6.}
+\item{acc}{numeric accuracy of the iteration. Default is 1e-8.}
 
 \item{itmax}{maximum number of iterations. Default is 10000.}
 
 \item{verbose}{should iteration output be printed; if > 0 then yes}
 
-\item{kappa}{As this is not exactly multiscale but an r-stress approximation, we have multiscale only for kappa->0. This argument can therefore be used to make the approximation more accurate by making it smaller. Default is 0.1.}
+\item{kappa}{As this is not exactly multiscale but an r-stress approximation, we have multiscale only for kappa -> 0. This argument can therefore be used to make the approximation more accurate by making it smaller. Default is 0.01. If kappa is made smaller acc usualy has to be decreased as well.}
 
 \item{principal}{If ‘TRUE’, principal axis transformation is applied to the final configuration}
 }
@@ -58,12 +86,8 @@ a 'smacofP' object (inheriting from 'smacofB', see \code{\link[smacof]{smacofSym
 }
 }
 \description{
-An implementation for maximum likelihood MDS aka multiscale that minimizes the multiscale stress by majorization with ratio and interval optimal scaling. Uses a repeat loop. Note that since this done via the route of r-sytress, the multiscale stress is approximate and only accuarte for kappa->0.
+An implementation for maximum likelihood MDS aka multiscale that minimizes the multiscale stress by majorization with ratio and interval optimal scaling. Note that since this done via the route of r-stress, the multiscale stress is approximate and only accurate for kappa -> 0.
 }
-\section{Warning}{
- The input delta will internally get transformed to the log scale, so make sure that log(delta)>=0 otherwise it throws an error. It is often a good idea to use 1+delta in this case.
-}
-
 \examples{
 dis<-smacof::kinshipdelta
 res<-multiscale(as.matrix(dis),type="interval",itmax=1000)

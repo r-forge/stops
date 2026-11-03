@@ -2,24 +2,27 @@
 % Please edit documentation in R/alscal.R
 \name{alscal}
 \alias{alscal}
-\title{ALSCAL - MDS via S-Stress Minimization}
+\title{alscal: ALSCAL MDS via S-Stress Minimization with SMACOF}
 \usage{
 alscal(
   delta,
   type = "ratio",
-  weightmat,
+  weightmat = NULL,
   init = NULL,
   ndim = 2,
   acc = 1e-06,
   itmax = 10000,
   verbose = FALSE,
-  principal = FALSE
+  principal = FALSE,
+  ties = "primary",
+  spline.degree = 2,
+  spline.intKnots = 2
 )
 }
 \arguments{
 \item{delta}{dist object or a symmetric, numeric data.frame or matrix of distances}
 
-\item{type}{what type of MDS to fit. Currently one of "ratio" or "interval". Default is "ratio".}
+\item{type}{what type of MDS to fit. Currently one of "ratio", "interval", "ordinal", "mspline" or "spline". Default is "ratio".}
 
 \item{weightmat}{a matrix of finite weights}
 
@@ -34,6 +37,12 @@ alscal(
 \item{verbose}{should iteration information been given; if > 0 then yes}
 
 \item{principal}{If ‘TRUE’, principal axis transformation is applied to the final configuration}
+
+\item{ties}{ties handling for ordinal MDS. Default is "primary".}
+
+\item{spline.degree}{Degree of the spline for 'mspline' or 'spline' MDS type.}
+
+\item{spline.intKnots}{Number of interior knots of the spline for 'mspline' or 'spline'  MDS type.}
 }
 \value{
 a 'smacofP' object (inheriting from 'smacofB', see \code{\link[smacof]{smacofSym}}). It is a list with the components
@@ -43,7 +52,7 @@ a 'smacofP' object (inheriting from 'smacofB', see \code{\link[smacof]{smacofSym
 \item dhat: Explicitly transformed dissimilarities (dhats), optimally scaled and normalized 
 \item confdist: Transformed configuration distances
 \item conf: Matrix of fitted configuration
-\item stress: Default stress  (stress 1; sqrt of explicitly normalized stress)
+\item stress: Default stress  (stress1; sqrt of explicitly normalized stress)
 \item spp: Stress per point
 \item ndim: Number of dimensions
 \item model: Name of smacof model
@@ -51,12 +60,12 @@ a 'smacofP' object (inheriting from 'smacofB', see \code{\link[smacof]{smacofSym
 \item nobj: Number of objects
 \item type: Type of MDS model
 \item weightmat: weighting matrix as supplied 
-\item stress.m: Default stress (stress-1^2)
+\item stress.m: Default stress (stress1^2)
 \item tweightmat: transformed weighting matrix (here NULL)
 }
 }
 \description{
-An implementation to minimize s-stress by majorization with ratio and interval optimal scaling.
+An implementation to minimize s-stress by majorization with ratio, interval, ordinal and spline optimal scaling.
 }
 \examples{
 dis<-smacof::kinshipdelta

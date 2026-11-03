@@ -2,7 +2,7 @@
 % Please edit documentation in R/icExploreGen.R
 \name{icExploreGen}
 \alias{icExploreGen}
-\title{Exploring initial configurations in an agnostic way}
+\title{icExploreGen: Exploring initial configurations in an agnostic way}
 \usage{
 icExploreGen(
   object,

@@ -5,7 +5,7 @@
 \alias{bcStressMin}
 \alias{bcstressMin}
 \alias{boxcoxmds}
-\title{Box-Cox MDS}
+\title{bcmds: Box-Cox MDS}
 \usage{
 bcmds(
   delta,
@@ -148,5 +148,5 @@ plot(res)
 
 }
 \author{
-Lisha Chen & Thomas Rusch
+Thomas Rusch based on code by Lisha Chen
 }

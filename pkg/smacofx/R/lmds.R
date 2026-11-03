@@ -1,4 +1,4 @@
-#' Local MDS (Chen and Buja Style) 
+#' lmds: Local MDS by Chen and Buja 
 #'
 #' This function minimizes the Local MDS Stress of Chen & Buja (2009) via gradient descent. This is a ratio metric scaling method. 
 #'

@@ -2,7 +2,7 @@
 #'
 #' @param dhat a dist object or symmetric matrix of dissimilarities
 #' @param confdist a dist object or symmetric matrix of fitted distances
-#' @param weightmat dist objetc or symmetric matrix of weights 
+#' @param weightmat dist object or symmetric matrix of weights 
 #' 
 #' @return a list
 #' @export

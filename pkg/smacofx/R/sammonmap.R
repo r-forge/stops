@@ -1,6 +1,6 @@
-#' Sammon Mapping SMACOF
+#' sammonmap: Sammon Mapping MDS with SMACOF
 #'
-#' An implementation to minimize Sammon stress by majorization with ratio and interval optimal scaling. Uses a repeat loop.
+#' An implementation to minimize Sammon stress by majorization with optimal scaling.
 #' 
 #' @param delta dist object or a symmetric, numeric data.frame or matrix of distances
 #' @param type what type of MDS to fit. Currently one of "ratio" and "interval". Default is "ratio".
@@ -11,7 +11,11 @@
 #' @param itmax maximum number of iterations. Default is 10000.
 #' @param verbose should fitting information be printed; if > 0 then yes
 #' @param principal If 'TRUE', principal axis transformation is applied to the final configuration
+#' @param ties ties handling for ordinal MDS. Default is "primary". 
+#' @param spline.degree Degree of the spline for 'mspline' or 'spline' MDS type.
+#' @param spline.intKnots Number of interior knots of the spline for 'mspline' or 'spline'  MDS type.
 #'
+#' 
 #' @return a 'smacofP' object (inheriting from smacofB, see \code{\link[smacof]{smacofSym}}). It is a list with the components
 #' \itemize{
 #' \item delta: Observed dissimilarities
@@ -43,36 +47,40 @@
 #' plot(res)
 #' 
 #' @export
-sammonmap <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE,principal=FALSE) {
+sammonmap <- function (delta, type=c("ratio","interval","ordinal","mspline","spline"), weightmat=NULL, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE,principal=FALSE, ties = "primary", spline.degree = 2, spline.intKnots = 2) {
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
     if(!isSymmetric(delta)) stop("Delta is not symmetric.\n")
-    if(missing(weightmat))  weightmat <- 1-diag(nrow(delta))
+    if(is.null(weightmat))  weightmat <- 1-diag(nrow(delta))
     if(inherits(weightmat,"dist") || is.data.frame(weightmat)) weightmat <- as.matrix(weightmat)
     if(!isSymmetric(weightmat)) stop("weightmat is not symmetric.\n")
     r <- 0.5
     ## -- Setup for MDS type
     if(missing(type)) type <- "ratio"
-    type <- match.arg(type, c("ratio", "interval"),several.ok = FALSE) 
+    type <- match.arg(type, c("ratio", "interval","ordinal","mspline","spline"),several.ok = FALSE) 
     trans <- type
     typo <- type
     if (trans=="ratio"){
     trans <- "none"
     }
-   ## ordinal makes no sense in sammon mapping imo
-   # else if (trans=="ordinal" & ties=="primary"){
-   # trans <- "ordinalp"
-   # typo <- "ordinal (primary)"
-   #} else if(trans=="ordinal" & ties=="secondary"){
-   # trans <- "ordinals"
-   # typo <- "ordinal (secondary)"
-  #} else if(trans=="ordinal" & ties=="tertiary"){
-  #  trans <- "ordinalt"
-  #  typo <- "ordinal (tertiary)"
-  #} else if(trans=="spline"){
-  #  trans <- "mspline"
-  #}
-    if(verbose>0) cat(paste("Minimizing",type,"Sammon stress","\n"))
-     n <- nrow (delta)
+    if (trans=="ordinal" & ties=="primary"){
+    trans <- "ordinalp"
+    typo <- "ordinal (primary)"
+    }
+    if(trans=="ordinal" & ties=="secondary"){
+    trans <- "ordinals"
+    typo <- "ordinal (secondary)"
+    }
+    if(trans=="ordinal" & ties=="tertiary"){
+     trans <- "ordinalt"
+     typo <- "ordinal (tertiary)"
+    }
+    if(trans=="spline"){
+        trans <- "mspline"
+        type <- "mspline"
+        typo <- "mspline"
+  }
+   if(verbose>0) cat(paste("Minimizing",type,"Sammon stress","\n"))
+    n <- nrow (delta)
     p <- ndim
     if (p > (n - 1)) 
     stop("Maximum number of dimensions is n-1!")
@@ -87,10 +95,10 @@ sammonmap <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, 
     delta <- delta / enorm (delta, weightmat) #Normalize with Sammon weighted
     weightmat <- weightmato/delta #Sammon weighting #1
     weightmat[!is.finite(weightmat)] <- 0
-    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = 2, spline.degree = 2)#spline.intKnots = spline.intKnots, spline.degree = spline.degree) #FIXME: only works with dist() style object
+    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = spline.intKnots, spline.degree = spline.degree) #FIXME: only works with dist() style object
     deltaold <- delta
     ## Add an intercept to the spline base transformation
-    #if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
+    if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
     itel <- 1
     ##Starting Configs
     xold <- init
@@ -105,12 +113,12 @@ sammonmap <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, 
     ##Second samon weighting step with the Samon weighting normalized delta as w/delta * (delta-d(X)) 
     #weightmat <- weightmato/delta # Sammon weighting #2
     #weightmat[!is.finite(weightmat)] <- 0
-    #we do not weight with optimally scaled dhats 
+    #we do not weight with optimally scaled dhats as Sammon says weight with input; TODO later Jan has an implementation of weighting with dhats 
     dhat <- smacof::transform(eold, disobj, w = as.dist(weightmat), normq = 0.5) #calculate dhats. There is the sammon mapping already included via the w argument.
     dhatt <- dhat$res 
     dhatd <- structure(dhatt, Size = n, call = quote(as.dist.default(m=b)), class = "dist", Diag = FALSE, Upper = FALSE)
     delta <- as.matrix(dhatd)
-    ##Sammon weighting #3: We don't do that because majorization isn't working anymore if we weight with optimally scaled delta 
+    ##Sammon weighting #3: We don't do that because majorization isn't working anymore if we weight with optimally scaled delta TODO later Jan has an implementation of weighting with dhats 
     #weightmat <- weightmato/delta #sammon weighting with dhat and we always use weightmato/delta
     #weightmat[!is.finite(weightmat)] <- 0
     rold <- sum (weightmat * delta * mkPower (dold, r))
@@ -177,8 +185,8 @@ sammonmap <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, 
       dold <- dnew
       sold <- snew
       aold <- anew
-      ##Sammon mapping #4 with dynamic updating 
-      ##we can't do this with interval (only two iterations then) and for ratio it makes no difference whether we have that or not so we skip this
+      ##Sammon mapping #4 with dynamic updating
+      ## TODO: Jan has an implementation of that; incoprorate later 
       #weightmat <- weightmato/delta #as the delta changes, but not the weightmato
       #weightmat[!is.finite(weightmat)] <- 0
     }
@@ -211,7 +219,7 @@ sammonmap <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, 
     }
     #stressen <- sum(weightmat*(doute-delta)^2)
     if(verbose>1) cat("*** Stress:",snew, "; Stress 1 (default reported):",sqrt(snew),"\n")  
-    out <- list(delta=deltaorig, dhat=delta, confdist=dout, iord=dhat2$iord.prim, conf = xnew, stress=sqrt(snew), spp=spp,  ndim=p, weightmat=weightmatorig, resmat=resmat, rss=rss, init=xstart, model="Sammon Mapping", niter = itel, nobj = dim(xnew)[1], type = type, call=match.call(), stress.m=snew, alpha = anew, sigma = snew, tdelta=deltaold, parameters=c(kappa=1,lambda=1), pars=c(kappa=1,lambda=1), theta=c(kappa=1,lambda=1),tweightmat=weightmat)
+    out <- list(delta=deltaorig, dhat=delta, confdist=dout, iord=dhat2$iord.prim, conf = xnew, stress=sqrt(snew), spp=spp,  ndim=p, weightmat=weightmatorig, resmat=resmat, rss=rss, init=xstart, model="SAMMONMAP", niter = itel, nobj = dim(xnew)[1], type = type, call=match.call(), stress.m=snew, alpha = anew, sigma = snew, tdelta=deltaold, parameters=c(kappa=1,lambda=1), pars=c(kappa=1,lambda=1), theta=c(kappa=1,lambda=1),tweightmat=weightmat)
     class(out) <- c("smacofP","smacofB","smacof")
     out
   }

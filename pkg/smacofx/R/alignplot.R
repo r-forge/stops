@@ -1,4 +1,4 @@
-#' Function to plot Procrustes aligned MDS configurations 
+#' alignplot: Function to plot Procrustes aligned MDS configurations 
 #'
 #' This plots a series of Procrustes aligned configuration plots, aligned to the reference configuration. 
 #' 

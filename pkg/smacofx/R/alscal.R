@@ -1,9 +1,9 @@
-#' ALSCAL - MDS via S-Stress Minimization
+#' alscal: ALSCAL MDS via S-Stress Minimization with SMACOF
 #'
-#' An implementation to minimize s-stress by majorization with ratio and interval optimal scaling. 
+#' An implementation to minimize s-stress by majorization with ratio, interval, ordinal and spline optimal scaling. 
 #' 
 #' @param delta dist object or a symmetric, numeric data.frame or matrix of distances
-#' @param type what type of MDS to fit. Currently one of "ratio" or "interval". Default is "ratio".
+#' @param type what type of MDS to fit. Currently one of "ratio", "interval", "ordinal", "mspline" or "spline". Default is "ratio".
 #' @param weightmat a matrix of finite weights
 #' @param init starting configuration
 #' @param ndim dimension of the configuration; defaults to 2
@@ -11,7 +11,10 @@
 #' @param itmax maximum number of iterations. Default is 10000.
 #' @param verbose should iteration information been given; if > 0 then yes
 #' @param principal If ‘TRUE’, principal axis transformation is applied to the final configuration
-#'
+#' @param ties ties handling for ordinal MDS. Default is "primary". 
+#' @param spline.degree Degree of the spline for 'mspline' or 'spline' MDS type.
+#' @param spline.intKnots Number of interior knots of the spline for 'mspline' or 'spline'  MDS type.
+#' 
 #' @return a 'smacofP' object (inheriting from 'smacofB', see \code{\link[smacof]{smacofSym}}). It is a list with the components
 #' \itemize{
 #' \item delta: Observed untransformed dissimilarities
@@ -19,7 +22,7 @@
 #' \item dhat: Explicitly transformed dissimilarities (dhats), optimally scaled and normalized 
 #' \item confdist: Transformed configuration distances
 #' \item conf: Matrix of fitted configuration
-#' \item stress: Default stress  (stress 1; sqrt of explicitly normalized stress)
+#' \item stress: Default stress  (stress1; sqrt of explicitly normalized stress)
 #' \item spp: Stress per point
 #' \item ndim: Number of dimensions
 #' \item model: Name of smacof model
@@ -27,7 +30,7 @@
 #' \item nobj: Number of objects
 #' \item type: Type of MDS model
 #' \item weightmat: weighting matrix as supplied 
-#' \item stress.m: Default stress (stress-1^2)
+#' \item stress.m: Default stress (stress1^2)
 #' \item tweightmat: transformed weighting matrix (here NULL)
 #' }
 #'
@@ -44,24 +47,40 @@
 #' plot(res)
 #' 
 #' @export
-alscal <- function (delta, type="ratio", weightmat, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE, principal=FALSE) {
+alscal <- function (delta, type="ratio", weightmat = NULL, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE, principal=FALSE, ties = "primary", spline.degree = 2, spline.intKnots = 2) {
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
     if(!isSymmetric(delta)) stop("Delta is not symmetric.\n")
-    if(missing(weightmat))  weightmat <- 1-diag(nrow(delta))
+    if(is.null(weightmat))  weightmat <- 1-diag(nrow(delta))
     if(inherits(weightmat,"dist") || is.data.frame(weightmat)) weightmat <- as.matrix(weightmat)
     if(!isSymmetric(weightmat)) stop("weightmat is not symmetric.\n")
     kappa <- 2
     lambda <- 2
     r <- kappa/2
     ## -- Setup for MDS type
-    type <- match.arg(type, c("ratio", "interval"),several.ok = FALSE) 
+    type <- match.arg(type, c("ratio", "interval", "ordinal", "mspline","spline"),several.ok = FALSE)
     trans <- type
     typo <- type
     if (trans=="ratio"){
     trans <- "none"
     }
-    if(verbose>0) cat(paste("Minimizing",type,"s-stress","\n"))
-
+    if (trans=="ordinal" & ties=="primary"){
+    trans <- "ordinalp"
+    typo <- "ordinal (primary)"
+    }
+    if(trans=="ordinal" & ties=="secondary"){
+    trans <- "ordinals"
+    typo <- "ordinal (secondary)"
+    }
+    if(trans=="ordinal" & ties=="tertiary"){
+    trans <- "ordinalt"
+    typo <- "ordinal (tertiary)"
+    }
+  if(trans=="spline"){
+    trans <- "mspline"
+    type <- "mspline"
+    typo <- "mspline"
+ }     
+    if(verbose>0) cat(paste("Minimizing",type,"s-stress","\n"))  
     n <- nrow (delta)
     r <- kappa/2
     p <- ndim
@@ -75,9 +94,9 @@ alscal <- function (delta, type="ratio", weightmat, init=NULL, ndim = 2, acc= 1e
     #weightmat <- weightmat^nu
     weightmat[!is.finite(weightmat)] <- 0
     delta <- delta / enorm (delta, weightmat)
-    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = 2, spline.degree = 2)#spline.intKnots = spline.intKnots, spline.degree = spline.degree) #FIXME: only works with dist() style object 
+    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = spline.intKnots, spline.degree = spline.degree) #FIXME: only works with dist() style object 
     ## Add an intercept to the spline base transformation
-    #if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
+    if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
     deltaold <- delta
     itel <- 1
     ##Starting Configs

@@ -6,23 +6,23 @@
 #'
 #' Models:
 #' \itemize{
-#' \item alscal... ALSCAL (s-stress) MDS with ratio, interval optimal scaling
-#' \item elscal.. Elastic scaling MDS with ratio, interval optimal scaling
-#' \item multiscale... Multiscale MDSwith ratio, interval optimal scaling
-#' \item rstressMin .. R-Stress MDS with ratio, interval, ordinal optimal scaling
-#' \item powerStressMin... power stress MDS (POST-MDS) with ratio, interval optimal scaling
-#' \item apStressMin... approximate POST-MDS with ratio, interval optimal scaling
-#' \item rpowerStressMin... restricted POST-MDS with ratio, interval optimal scaling
-#' \item clca ... curvilinear component analysis with ratio optimal scaling
-#' \item clda ... curvilinear distance analysis with ratio optimal scaling (ie.e. clca with Isomap distances)
-#' \item bcmds ... Box-Cox MDS with ratio optimal scaling
-#' \item lmds... Local MDS with ratio optimal scaling
-#' \item sammonmap... Sammon mapping with ratio, interval optimal scaling
-#' \item eCLPA aka smdda ... sparsified multidimensional distance analsysis with ratio, interval, spline scaling (this is smds with Isomap distances) 
-#' \item eCLPDA aka spmdda ... sparsified power multidimensional distance analsysis with ratio, interval, spline scaling (this is spmds with Isomap distances)  
-#' \item eCLCA aka smds ... sparsified multidimensional scaling with ratio, interval, spline scaling (extended CLCA, so fitted distances larger than tau are weighted with 0)
-#' \item eCLPCA spmds ... sparsified multidimensional scaling with ratio, interval, spline scaling (extended CLPCA, so fitted distances larger than tau are weighted with 0)
-#' \item opmds ... nonlinear MDS with optimal power for the dissimilarities.
+#' \item alscal... ALSCAL (s-stress) MDS with ratio, interval, spline and ordinal optimal scaling and SMACOF optimization
+#' \item elscal.. Elastic scaling MDS with ratio, interval, spline and ordinal optimal scaling and SMACOF optimization
+#' \item multiscale... Multiscale MDS with ratio optimal scaling and SMACOF optimization
+#' \item rstressMin .. R-Stress MDS with ratio, interval, spline, ordinal optimal scaling and SMACOF optimization
+#' \item powerStressMin... Power stress MDS (POST-MDS) with ratio, interval optimal scaling and SMACOF optimization
+#' \item apStressMin... Approximate POST-MDS (APOST-MDS) with ratio, interval optimal scaling and SMACOF optimization
+#' \item rpowerStressMin... restricted POST-MDS (RPOST-MDS) with ratio, interval optimal scaling and SMACOF optimization
+#' \item clca ... Curvilinear Component Analysis (CLCA) with SGD optimization
+#' \item clda ... Curvilinear Distance Analysis (CLDA) with SGD optimization (i.e. clca with Isomap distances)
+#' \item bcmds ... Box-Cox MDS with gradient descent optimization 
+#' \item lmds... Local MDS with gradient descent optimization 
+#' \item sammonmap... Sammon mapping with ratio, interval, ordinal and spline optimal scaling and SMACOF optimization
+#' \item eCLPCA aka SPMDS ... extended curvilinear power component analysis aka sparsified power multidimensional scaling with ratio, interval, spline optimal scaling and Q-SMACOF optimization
+#' \item eCLPDA aka SPMDDA ... extended curvilinear power distance analysis aka sparsified power multidimensional distance analysis with ratio, interval, spline scaling and Q-SMACOF optimization (this is eCLPCA with Isomap distances)
+#' \item eCLCA aka SMDS ... extended curvilinear power component analysis aka sparsified multidimensional scaling with ratio, interval, spline optimal scaling and Q-SMACOF optimization
+#' \item eCLDA aka SMDDA ...  extended curvilinear distance analysis aka sparsified multidimensional distance analysis with ratio, interval, spline optimal scaling and Q-SMACOF optimization
+#' \item opmds ... nonlinear MDS with optimal power for the dissimilarities and SMACOF optimization.
 #' }
 #'
 #' 

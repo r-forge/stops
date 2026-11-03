@@ -1,6 +1,6 @@
-#' R stress SMACOF
+#' rstressmds: R Stress MDS with SMACOF
 #'
-#' An implementation to minimize r-stress by majorization with ratio, interval, monotonic spline and ordinal optimal scaling. Uses a repeat loop.
+#' An implementation to minimize r-stress by majorization with ratio, interval, monotonic spline and ordinal optimal scaling. 
 #' 
 #' @param delta dist object or a symmetric, numeric data.frame or matrix of distances
 #' @param r power of the transformation of the fitted distances (corresponds to kappa/2 in power stress); defaults to 0.5 for standard stress
@@ -109,8 +109,9 @@ rStressMin <- function(delta, r=0.5, type=c("ratio","interval","ordinal","msplin
     #delta <- delta^lambda
     #weightmat <- weightmat^nu
     weightmat[!is.finite(weightmat)] <- 0
+    diag(weightmat) <- 0
+    delta <- delta / enorm (delta, weightmat) 
     disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = spline.intKnots, spline.degree = spline.degree)
-    delta <- delta / enorm (delta, weightmat) #CHECK: Was before before disobj before
     ## Add an intercept to the spline base transformation
     if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
     deltaold <- delta

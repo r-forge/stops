@@ -2,24 +2,43 @@
 % Please edit documentation in R/elscal.R
 \name{elscal}
 \alias{elscal}
-\title{Elastic Scaling  SMACOF}
+\alias{elscalmds}
+\title{elscal: Elastic Scaling MDS with SMACOF}
 \usage{
 elscal(
   delta,
-  type = c("ratio", "interval"),
-  weightmat,
+  type = c("ratio", "interval", "ordinal", "mspline", "spline"),
+  weightmat = NULL,
   init = NULL,
   ndim = 2,
   acc = 1e-06,
   itmax = 10000,
   verbose = FALSE,
-  principal = FALSE
+  principal = FALSE,
+  ties = "primary",
+  spline.intKnots = 2,
+  spline.degree = 2
+)
+
+elscalmds(
+  delta,
+  type = c("ratio", "interval", "ordinal", "mspline", "spline"),
+  weightmat = NULL,
+  init = NULL,
+  ndim = 2,
+  acc = 1e-06,
+  itmax = 10000,
+  verbose = FALSE,
+  principal = FALSE,
+  ties = "primary",
+  spline.intKnots = 2,
+  spline.degree = 2
 )
 }
 \arguments{
 \item{delta}{dist object or a symmetric, numeric data.frame or matrix of distances}
 
-\item{type}{what type of MDS to fit. Currently one of "ratio" and "interval". Default is "ratio".}
+\item{type}{what type of MDS to fit. Currently one of "ratio", "interval" or "spline". Default is "ratio".}
 
 \item{weightmat}{a matrix of finite weights}
 
@@ -34,6 +53,12 @@ elscal(
 \item{verbose}{should iteration output be printed; if > 1 then yes}
 
 \item{principal}{If 'TRUE', principal axis transformation is applied to the final configuration}
+
+\item{ties}{handling of ties for ordinal MDS. Default is "primary".}
+
+\item{spline.intKnots}{Number of interior knots of the spline for 'mspline' or 'spline'  MDS type.}
+
+\item{spline.degree}{Degree of the spline for 'mspline' or 'spline' MDS type.}
 }
 \value{
 a 'smacofP' object (inheriting from smacofB, see \code{\link[smacof]{smacofSym}}). It is a list with the components
@@ -56,7 +81,7 @@ a 'smacofP' object (inheriting from smacofB, see \code{\link[smacof]{smacofSym}}
 }
 }
 \description{
-An implementation to minimize elastic scaling stress by majorization with ratio and interval optimal scaling. Uses a repeat loop.
+An implementation to minimize elastic scaling stress by majorization with ratio, interval, ordinal and spline optimal scaling. Uses SMACOF.
 }
 \examples{
 dis<-smacof::kinshipdelta

@@ -2,7 +2,7 @@
 % Please edit documentation in R/jackmds.smacofP.R
 \name{jackmds.smacofP}
 \alias{jackmds.smacofP}
-\title{MDS Jackknife for smacofP objects}
+\title{MDS Jackknife method for smacofP objects}
 \usage{
 \method{jackmds}{smacofP}(object, eps = 1e-06, itmax = 100, verbose = FALSE)
 }

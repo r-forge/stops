@@ -2,6 +2,7 @@
 #'
 #' @param x numeric matrix
 #' @return squared distance matrix
+#' @noRd 
 sqdist <- function (x) {
     s <- tcrossprod (x)
     v <- diag (s)
@@ -9,9 +10,9 @@ sqdist <- function (x) {
     out[out<0] <- 0 
     return(out)
 }
-
 sqdistOld <- function (x) {
     s <- tcrossprod (x)
     v <- diag (s)
     return(outer (v, v, "+") - 2 * s) #Bug
 }
+

@@ -2,7 +2,7 @@
 % Please edit documentation in R/multistart.R
 \name{multistart}
 \alias{multistart}
-\title{Multistart MDS function}
+\title{multistart: Multistart MDS function}
 \usage{
 multistart(
   object,

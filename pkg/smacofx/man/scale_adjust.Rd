@@ -2,7 +2,7 @@
 % Please edit documentation in R/scale_adjust.R
 \name{scale_adjust}
 \alias{scale_adjust}
-\title{Adjusts a configuration}
+\title{scale_adjust: Adjusts a configuration in variosu ways}
 \usage{
 scale_adjust(conf, ref, scale = c("sd", "std", "proc", "none"))
 }
@@ -17,5 +17,5 @@ scale_adjust(conf, ref, scale = c("sd", "std", "proc", "none"))
 The scale adjusted configuration.
 }
 \description{
-Adjusts a configuration
+scale_adjust: Adjusts a configuration in variosu ways
 }

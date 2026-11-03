@@ -1,10 +1,10 @@
-#' Print methods for 'cmdscalex' objects
+#' Print method for 'cmdscalex' objects
 #'
 #' @export
 #' @param x an object of class \code{"cmdscalex"} or \code{"summary.cmdscalex"}
 #' @param digits integer; number of significant digits used for printing.
 #' @param ... further arguments passed to or from other methods.
-print.cmdscalex <- function(x, digits = max(2L, getOption("digits") - 2L), ...)
+print.cmdscalex <- function(x, digits = max(4L, getOption("digits") - 4L), ...)
     {
     cat("\nCall: ")
     print(x$call)

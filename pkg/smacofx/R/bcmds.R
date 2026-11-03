@@ -1,4 +1,4 @@
-#' Box-Cox MDS
+#' bcmds: Box-Cox MDS 
 #'
 #' This function minimizes the Box-Cox Stress of Chen & Buja (2013) via gradient descent. This is a ratio metric scaling method. The transformations are not straightforward to interpret but mu is associated with fitted distances in the configuration and lambda with the dissimilarities. Concretely for fitted distances (attraction part) it is \eqn{BC_{mu+lambda}(d(X))} and for the repulsion part it is \eqn{delta^lambda BC_{mu}(d(X))} with BC being the one-parameter Box-Cox transformation.
 #'
@@ -51,7 +51,7 @@
 #'
 #' @importFrom stats as.dist dist
 #' 
-#' @author Lisha Chen & Thomas Rusch
+#' @author Thomas Rusch based on code by Lisha Chen
 #' 
 #' @examples
 #' dis<-smacof::kinshipdelta

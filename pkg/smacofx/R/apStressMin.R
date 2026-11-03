@@ -1,6 +1,6 @@
-#' Approximate Power Stress MDS 
+#' apostmds: Approximate Power Stress MDS with SMACOF
 #'
-#' An implementation to minimize approximate power stress by majorization with ratio or interval optimal scaling. This approximates the power stress objective in such a way that it can be fitted with SMACOF without distance transformations. See Rusch et al. (2021) for details.  
+#' An implementation to minimize approximate power stress by majorization. This approximates the power stress objective in such a way that it can be fitted with SMACOF without distance transformations. See Rusch et al. (2021) for details.  
 #' 
 #' @param delta dist object or a symmetric, numeric data.frame or matrix of distances
 #' @param kappa power of the transformation of the fitted distances; defaults to 1
@@ -78,7 +78,7 @@ apStressMin <- function (delta, kappa=1, lambda=1, nu=1, type="ratio", weightmat
     out$delta <- stats::as.dist(deltaorig)
     out$tweightmat <-stats::as.dist(tweightmat)
     out$weightmat <- stats::as.dist(weightmat)
-    out$model <- "Approx. power-stress MDS"
+    out$model <- "APOST-MDS"
     out$call <- match.call()
     out$stress.m <- out$stress^2
     out$tdelta <- stats::as.dist(tdelta)

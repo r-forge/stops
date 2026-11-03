@@ -1,4 +1,4 @@
-#' MDS Jackknife for smacofP objects
+#' MDS Jackknife method for smacofP objects
 #'
 #' These functions perform an MDS Jackknife and plot the corresponding solution.
 #'

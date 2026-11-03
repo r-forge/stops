@@ -2,7 +2,7 @@
 % Please edit documentation in R/permtest.smacofP.R
 \name{permtest.smacofP}
 \alias{permtest.smacofP}
-\title{Permutation test for smacofP objects}
+\title{permtest: Permutation test method for smacofP objects}
 \usage{
 \method{permtest}{smacofP}(
   object,

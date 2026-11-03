@@ -1,6 +1,10 @@
+Version 1.27-0
+
+- Changed multiscale to use delta^kappa instead of log(delta) as it is a better approximation. We may later decide if we want to allow for other optimal scaling in multiscale. Changed print default digits to 4L. Added splines and ordinal optimal sclaing to sammonmap, elscal and alscal. Updated docs. 
+
 Version 1.26-0
 
-- Fixed bugs in spmds and spmdda that did not register the nu argument for weightmat. Fixed bug in multiscale we now use delta^kappa instead of log(delta) as it is closer to the multiscale stress. Removed type = "ordinal" from SPMDS and SPMDDA. Added JSS citation.
+- Fixed bugs in spmds and spmdda that did not register the nu argument for weightmat.  Removed type = "ordinal" from SPMDS and SPMDDA. Added JSS citation. Cleaned up docs. CRAN release.
 
 Version 1.25-0
 

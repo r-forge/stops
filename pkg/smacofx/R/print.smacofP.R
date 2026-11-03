@@ -4,7 +4,7 @@
 #' @param x an object of class \code{"smacofP"} or \code{"summary.smacofP"}.
 #' @param digits integer; number of significant digits used for printing.
 #' @param ... further arguments passed to or from other methods.
-print.smacofP <- function(x, digits = max(2L, getOption("digits") - 2L), ...)
+print.smacofP <- function(x, digits = max(4L, getOption("digits") - 4L), ...)
 {
     cat("\nCall:\n")
     print(x$call)

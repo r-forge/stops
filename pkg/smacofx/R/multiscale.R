@@ -1,16 +1,16 @@
-#' Multiscale SMACOF
+#' multiscale: Multiscale MDS with optimal scaling and SMACOF
 #'
-#' An implementation for maximum likelihood MDS aka multiscale that minimizes the multiscale stress by majorization with ratio and interval optimal scaling. Uses a repeat loop. Note that since this done via the route of r-sytress, the multiscale stress is approximate and only accuarte for kappa->0.
+#' An implementation for maximum likelihood MDS aka multiscale that minimizes the multiscale stress by majorization with ratio and interval optimal scaling. Note that since this done via the route of r-stress, the multiscale stress is approximate and only accurate for kappa -> 0.
 #' 
-#' @param delta dist object or a symmetric, numeric data.frame or matrix of distances. Warning: these will get transformed to the log scale, so make sure that log(delta)>=0.    
-#' @param type what optimal scaling type of MDS to fit. Currently one of "ratio" or "interval". Default is "ratio". 
+#' @param delta dist object or a symmetric, numeric data.frame or matrix of distances. 
+#' @param type what optimal scaling type of MDS to fit. Currently one of "ratio" and "interval". Default is "ratio".
 #' @param weightmat a matrix of finite weights
 #' @param init starting configuration
 #' @param ndim dimension of the configuration; defaults to 2
-#' @param acc numeric accuracy of the iteration. Default is 1e-6.
+#' @param acc numeric accuracy of the iteration. Default is 1e-8.
 #' @param itmax maximum number of iterations. Default is 10000.
 #' @param verbose should iteration output be printed; if > 0 then yes
-#' @param kappa As this is not exactly multiscale but an r-stress approximation, we have multiscale only for kappa->0. This argument can therefore be used to make the approximation more accurate by making it smaller. Default is 0.1.
+#' @param kappa As this is not exactly multiscale but an r-stress approximation, we have multiscale only for kappa -> 0. This argument can therefore be used to make the approximation more accurate by making it smaller. Default is 0.01. If kappa is made smaller acc usualy has to be decreased as well.
 #' @param principal If ‘TRUE’, principal axis transformation is applied to the final configuration
 #' 
 #' @return a 'smacofP' object (inheriting from 'smacofB', see \code{\link[smacof]{smacofSym}}). It is a list with the components
@@ -29,10 +29,7 @@
 #' \item type: Type of MDS model
 #' \item weightmat: weighting matrix 
 #' \item stress.m: Default stress (stress-1^2)
-#' }
-#'
-#' @section
-#' Warning: The input delta will internally get transformed to the log scale, so make sure that log(delta)>=0 otherwise it throws an error. It is often a good idea to use 1+delta in this case. 
+#' } 
 #' 
 #'
 #' @importFrom stats dist as.dist
@@ -47,13 +44,13 @@
 #' plot(res)
 #' 
 #' @export
-multiscale <- function (delta, type=c("ratio","interval"), weightmat, init=NULL, ndim = 2, acc= 1e-6, itmax = 10000, verbose = FALSE, kappa=0.01, principal=FALSE) {
+multiscale <- function (delta, type=c("ratio","interval"), weightmat=NULL, init=NULL, ndim = 2, acc= 1e-8, itmax = 10000, verbose = FALSE, kappa=0.01, principal=FALSE) {
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
     if(!isSymmetric(delta)) stop("Delta is not symmetric.\n")
-    if(missing(weightmat))  weightmat <- 1-diag(nrow(delta))
+    if(is.null(weightmat)) weightmat <- 1-diag(nrow(delta))
     if(inherits(weightmat,"dist") || is.data.frame(weightmat)) weightmat <- as.matrix(weightmat)
     if(!isSymmetric(weightmat)) stop("weightmat is not symmetric.\n")
-    r <- kappa/2
+    r <- kappa
     ## -- Setup for MDS type
     if(missing(type)) type <- "ratio"
     type <- match.arg(type, c("ratio", "interval"),several.ok = FALSE)
@@ -62,37 +59,39 @@ multiscale <- function (delta, type=c("ratio","interval"), weightmat, init=NULL,
     if (trans=="ratio"){
     trans <- "none"
     }
-   # else if (trans=="ordinal" & ties=="primary"){
-   # trans <- "ordinalp"
-   # typo <- "ordinal (primary)"
-   #} else if(trans=="ordinal" & ties=="secondary"){
-   # trans <- "ordinals"
-   # typo <- "ordinal (secondary)"
-  #} else if(trans=="ordinal" & ties=="tertiary"){
-  #  trans <- "ordinalt"
-  #  typo <- "ordinal (tertiary)"
-  #} else if(trans=="spline"){
-  #  trans <- "mspline"
-  #}
-    if(verbose>0) cat(paste("Minimizing",type,"multiscale stress with r=",r,"\n"))    
+  ##   else if (trans=="ordinal" & ties=="primary"){
+  ##   trans <- "ordinalp"
+  ##   typo <- "ordinal (primary)"
+  ##  } else if(trans=="ordinal" & ties=="secondary"){
+  ##   trans <- "ordinals"
+  ##   typo <- "ordinal (secondary)"
+  ## } else if(trans=="ordinal" & ties=="tertiary"){
+  ##   trans <- "ordinalt"
+  ##   typo <- "ordinal (tertiary)"
+  ## } else if(trans=="spline"){
+  ##     trans <- "mspline"
+  ##     type <- "mspline"
+  ##     typo <- "mspline"
+  ## }
+    if(verbose>0) cat(paste("Minimizing",type,"multiscale stress with kappa =",kappa,"\n"))    
     n <- nrow (delta)
     p <- ndim
     if (p > (n - 1)) stop("Maximum number of dimensions is n-1!")
     if(is.null(rownames(delta))) rownames(delta) <- 1:n 
     labos <- rownames(delta) #labels
-    
     deltaorig <- delta
-    delta <- log(delta)
-   # delta <- delta^r #Other way of defining the multiscale dissimilarities; we approximate it with ^r and r->0. Turned out this is more accurate than doing log(delta) as we would get an additional term in the stress function, artifically lowering the stress.  
+    #delta <- log(delta)
+    delta <- mkPower(delta,r) #Other way of defining the multiscale dissimilarities; we approximate it with ^r and r -> 0. Turned out this is more accurate than doing log(delta) as we would get an additional term in the stress function, artifically lowering the stress as in versions <1.27-0.
+    ## TODO: our logic is always f(T(delta)) so we first take T(delta), here delta^kappa with kappa small and then we just optimally scale that in the loop. We do not do T(f(delta)) as this would mean we would take f(delta)^kappa here everytime in the loop which stacks the ^kappa and will be like delta^kappa^kappa^kappa and this will go to 0 quickly. But then if we do f(T(delta)) we no longer approximate correctly with d^kappa as we dont have log(delta)-log(d) \approx a(delta^1/a - d^1/a) with kappa = 1/a and a -> inf (see JSS paper) but f(log(delta))-log(d) \approx f(a delta^1/a - a) - a(d^1/a-a). This is fine for interval and ratio optimal scaling as these transformation then have no consequence for the minimum (multiplication and/or addition with a constant), but maybe not for spline and ordinal as the depends on the d. I need to check this again.
     diag(delta) <- 0 #making main diagonal 0.
     if(any(delta<0)) stop("Nonnegative delta after transformation. Input different dissimilarities.\n")
     #weightmato <- weightmat
     #weightmat <- weightmat^nu
     weightmat[!is.finite(weightmat)] <- 0
     delta <- delta / enorm (delta, weightmat)
-    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = 2, spline.degree = 2)#spline.intKnots = spline.intKnots, spline.degree = spline.degree) #FIXME: only works with dist() style object 
+    disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = 2, spline.degree = 2) #FIXME: only works with dist() style object 
     ## Add an intercept to the spline base transformation
-                                        #if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
+    if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
     deltaold <- delta
     itel <- 1
     ##Starting Configs
@@ -134,7 +133,6 @@ multiscale <- function (delta, type=c("ratio","interval"), weightmat, init=NULL,
       xnew <- xnew / enorm (xnew)
       dnew <- sqdist (xnew)
       ##optimal scaling
-     #e <- as.dist(sqrt(dnew)) #I need the dist(x) here for interval
       e <- as.dist(mkPower(dnew,r)) #I need the dist(x) here for interval
       dhat2 <- smacof::transform(e, disobj, w = as.dist(weightmat), normq = 0.5)  ## dhat update
       dhatt <- dhat2$res #FIXME: I need the structure here to reconstruct the delta; alternatively turn all into vectors - check how they do it in smacof
@@ -205,11 +203,15 @@ multiscale <- function (delta, type=c("ratio","interval"), weightmat, init=NULL,
     }
      #stressen <- sum(weightmat*(doute-delta)^2)
     if(verbose>1) cat("*** Stress:",snew, "; Stress 1 (default reported):",sqrt(snew),"\n")  
-    out <- list(delta=deltaorig, dhat=delta, confdist=dout, iord=dhat2$iord.prim, conf = xnew, stress=sqrt(snew), spp=spp,  ndim=p, weightmat=weightmat, resmat=resmat, rss=rss, init=xstart, model="MULTISCALE", niter = itel, nobj = dim(xnew)[1], type = type, call=match.call(), stress.m=snew, alpha = anew, sigma = snew, tdelta=deltaold, parameters=c(kappa=kappa,TDelta="log"), pars=c(kappa=kappa,TDelta="log"), theta=c(kappa=kappa,TDelta="log"),tweightmat=NULL)
+    out <- list(delta=deltaorig, dhat=delta, confdist=dout, iord=dhat2$iord.prim, conf = xnew, stress=sqrt(snew), spp=spp,  ndim=p, weightmat=weightmat, resmat=resmat, rss=rss, init=xstart, model="MULTISCALE", niter = itel, nobj = dim(xnew)[1], type = type, call=match.call(), stress.m=snew, alpha = anew, sigma = snew, tdelta=deltaold, parameters=c(kappa=kappa), pars=c(kappa=kappa), theta=c(kappa=kappa),tweightmat=NULL)
     class(out) <- c("smacofP","smacofB","smacof")
     out
   }
 
+#' @rdname multiscale
+#' @export
+multiscalemds <- multiscale
 
-
-
+#' @rdname multiscale
+#' @export
+mlmds <- multiscale

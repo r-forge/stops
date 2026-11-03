@@ -2,18 +2,21 @@
 % Please edit documentation in R/sammonmap.R
 \name{sammonmap}
 \alias{sammonmap}
-\title{Sammon Mapping SMACOF}
+\title{sammonmap: Sammon Mapping MDS with SMACOF}
 \usage{
 sammonmap(
   delta,
-  type = c("ratio", "interval"),
-  weightmat,
+  type = c("ratio", "interval", "ordinal", "mspline", "spline"),
+  weightmat = NULL,
   init = NULL,
   ndim = 2,
   acc = 1e-06,
   itmax = 10000,
   verbose = FALSE,
-  principal = FALSE
+  principal = FALSE,
+  ties = "primary",
+  spline.degree = 2,
+  spline.intKnots = 2
 )
 }
 \arguments{
@@ -34,6 +37,12 @@ sammonmap(
 \item{verbose}{should fitting information be printed; if > 0 then yes}
 
 \item{principal}{If 'TRUE', principal axis transformation is applied to the final configuration}
+
+\item{ties}{ties handling for ordinal MDS. Default is "primary".}
+
+\item{spline.degree}{Degree of the spline for 'mspline' or 'spline' MDS type.}
+
+\item{spline.intKnots}{Number of interior knots of the spline for 'mspline' or 'spline'  MDS type.}
 }
 \value{
 a 'smacofP' object (inheriting from smacofB, see \code{\link[smacof]{smacofSym}}). It is a list with the components
@@ -56,7 +65,7 @@ a 'smacofP' object (inheriting from smacofB, see \code{\link[smacof]{smacofSym}}
 }
 }
 \description{
-An implementation to minimize Sammon stress by majorization with ratio and interval optimal scaling. Uses a repeat loop.
+An implementation to minimize Sammon stress by majorization with optimal scaling.
 }
 \examples{
 dis<-smacof::kinshipdelta

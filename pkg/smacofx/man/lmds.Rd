@@ -2,7 +2,7 @@
 % Please edit documentation in R/lmds.R
 \name{lmds}
 \alias{lmds}
-\title{Local MDS (Chen and Buja Style)}
+\title{lmds: Local MDS by Chen and Buja}
 \usage{
 lmds(
   delta,
