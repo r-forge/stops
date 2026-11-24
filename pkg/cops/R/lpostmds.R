@@ -75,17 +75,16 @@
 #' 
 #' @export
 lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type="ratio", weightmat=1-diag(nrow(delta)), init=NULL, ndim = 2, acc= 1e-8, itmax = 10000, verbose = FALSE, principal=FALSE, spline.degree = 2, spline.intKnots = 2, traceIt=FALSE) {
-    ## TODO: Should we allow for different tau for input and output? 
+    ## TODO: Should we allow for different tau for input and output? Check out the scales and make them match.
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
     if(!isSymmetric(delta)) stop("delta is not symmetric.\n")
     if(inherits(weightmat,"dist") || is.data.frame(weightmat)) weightmat <- as.matrix(weightmat)
     if(!isSymmetric(weightmat)) stop("weightmat is not symmetric.\n")
 
     r <- kappa/2
-    if(rho < 0 && rho > 1) stop("rho must be in the interval [0, 1].")
+    if(rho < 0 && rho > 1) stop("rho must be in the interval [0, 1].\n")
     
     ## -- Setup for MDS type
-    if(missing(type)) type <- "ratio"
     type <- match.arg(type, c("ratio", "interval", "mspline","spline"),several.ok = FALSE) #no ordinal allowed
     trans <- type
     typo <- type
@@ -114,7 +113,7 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     ##normi <- n #if normi=n we can use the iord structure in plot.smacofP
     ## but the problem is we don't get the correct stress then anymore.
     p <- ndim
-    if (p > (n - 1)) stop("Maximum number of dimensions is n-1!")
+    if (p > (n - 1)) stop("Maximum number of dimensions is n-1!\n")
     if(is.null(rownames(delta))) rownames(delta) <- 1:n 
     labos <- rownames(delta) #labels
     deltaorig <- delta
@@ -126,11 +125,11 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     if(is.null(tau)) tau <- stats::quantile(delta,0.25) ## tau default
     if(length(tau)>1)
     {
-        warning("Supplied tau is of length > 1. The min(tau) was used as tau.")
+        warning("Supplied tau is of length > 1. The min(tau) was used as tau.\n")
         tau <- min(tau)
     }
     if(tau<=0) stop("tau must be positive.")
-    if(verbose>0) cat(paste("Fitting",type,"Local POST-MDS with lambda=",lambda, "kappa=",kappa,"nu=",nu, "rho=",rho,"and tau=",tau,"\n"))
+    if(verbose>0) cat(paste("Fitting",type,"Local POST-MDS with lambda=",lambda, "kappa=",kappa,"nu=",nu, "rho=",rho,"and tau=",tau,".\n"))
     disobj <- smacof::transPrep(as.dist(delta), trans = trans, spline.intKnots = spline.intKnots, spline.degree = spline.degree)
     ## Add an intercept to the spline base transformation
     if (trans == "mspline") disobj$base <- cbind(rep(1, nrow(disobj$base)), disobj$base)
@@ -146,14 +145,16 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     dold <- sqdist (xold) #squared distances
     doldpow <- mkPower(dold, kappa / 2)# distances^kappa
    
-    ## --- Make local weightmat 
-    trustwn <- (1-rho)*(doldpow <= tau)  ##CCA penalty
-    contin <-  rho*(deltaold <= tau)
-    tcmat <- trustwn+contin ##
-    lweightmat <- weightmat*tcmat
-    diag(lweightmat) <- 0   ## sanitizing
-    lweightmat[!is.finite(lweightmat)] <- 0  ## all infinite or NA weights get a weight of 0  
 
+    ## --- Make local weightmat 
+   ## trustwn <- (1-rho)*(doldpow <= tau)  ##CCA penalty
+  ##  contin <-  rho*(deltaold <= tau)
+   ## tcmat <- trustwn+contin ##
+   ## lweightmat <- weightmat*tcmat
+   ## diag(lweightmat) <- 0   ## sanitizing
+   ## lweightmat[!is.finite(lweightmat)] <- 0  ## all infinite or NA weights get a weight of 0  
+
+    
     ##first optimal scaling
     eold <- as.dist(mkPower(dold,r))
     dhat <- smacof::transform(eold, disobj, w = as.dist(lweightmat), normq = normi)
@@ -161,6 +162,9 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     dhatd <- structure(dhatt, Size = n, call = quote(as.dist.default(m=b)), class = "dist", Diag = FALSE, Upper = FALSE)
     delta <- as.matrix(dhatd)
 
+    lweightmat <- weightmat ## inital step is full weightmat
+    delta <- delta/enorm(delta,lweightmat)
+    
     ## first stress
     rold <- sum (lweightmat * delta * mkPower (dold, r))
     nold <- sum (lweightmat * mkPower (dold, 2 * r))
@@ -210,6 +214,9 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
       dhatt <- dhat2$res 
       dhatd <- structure(dhatt, Size = n, call = quote(as.dist.default(m=b)), class = "dist", Diag = FALSE, Upper = FALSE)
       delta <- as.matrix(dhatd)
+
+      delta <- delta/enorm(delta,lweightmat)
+      
       rnew <- sum (lweightmat * delta * mkPower (dnew, r))
       nnew <- sum (lweightmat * mkPower (dnew, 2 * r))
       anew <- rnew / nnew
