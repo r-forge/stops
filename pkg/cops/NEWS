@@ -1,5 +1,5 @@
 Version 1.19-0:
-  - Added barrier and radial penalty and outlier reflection to local cops. Added support for Mahalanobis distances to local and normal cops. 
+  - Added barrier and inscribed sphere hinge radial penalty and outlier reflection to local cops. Added support for Mahalanobis distances to local and normal cops. Added inscribed sphere hinge radial penalty to cops.
 
 Version 1.18-0:
   - Added local COPS of the Venna & Kaski kind.

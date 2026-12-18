@@ -70,7 +70,9 @@
 #'         \item stressweight, cordweight: the weights of the stress and OC respectively (v_1 and v_2)
 #'         \item optimmethod: The solver used 
 #'         \item type: the type of MDS fitted
-#'         \item minkowski: the power of the minkowski distance fitted in the configuration.
+#'         \item distance: the type of distance fitted in the configuration
+#'         \item minkp: the power of the minkowski distance fitted in the configuration (2 for mahalanobis).
+#'         \item cov: the covariance matrix if mahalanobis distances were used (NULL for minkowski)
 #'}
 #'
 #'
