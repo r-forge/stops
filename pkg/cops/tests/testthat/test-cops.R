@@ -649,8 +649,3 @@ for(i in losses)
  par(mfrow=c(1,1))
 }
 
-## elastic has issues, apstress has issues (related to the upper agument)
-## what is sstress?
-## transplot for smacofB issues, sheaprd issues for apstress
-
-#rstessmin and powermds has only one parameter! what gives?

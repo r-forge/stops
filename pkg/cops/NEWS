@@ -1,3 +1,9 @@
+Version 1.19-0:
+  - Added barrier and radial penalty and outlier reflection to local cops. Added support for Mahalanobis distances to local and normal cops. 
+
+Version 1.18-0:
+  - Added local COPS of the Venna & Kaski kind.
+  
 Version 1.17-0:
   - Added local mds of the Venna & Kaski kind and the generalization local post-mds.
 

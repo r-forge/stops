@@ -10,7 +10,7 @@ enorm(x, w = 1)
 \arguments{
 \item{x}{numeric matrix}
 
-\item{w}{weight}
+\item{w}{weights}
 }
 \value{
 a constant

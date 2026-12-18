@@ -33,7 +33,10 @@
 #' @param itmax maximum number of iterations. Defaults to 10000. For the two-step algorithms if itmax is exceeded by the first solver, the second algorithm is run for at least 0.1*itmax (so overall itmax may be exceeded by a factor of 1.1).
 #' @param stresstype which stress to use in the copstress. Defaults to stress-1. If anything else is set, explicitly normed stress which is (stress-1)^2 is used. Using stress-1 puts more weight on MDS fit.
 #' @param principal If ‘TRUE’, principal axis transformation is applied to the final configuration.
-#' @param minkp Power of the Minkowski distance. Defaults to 2 (Euclidean distance).
+#' @param distance Distance used in the configuration. Can be "minkowski" (default; standard MDS) or "mahalanobis" (for metric learning). Option "minkowski" allows to set the power with 1 corresponding to Manhattan, 2 to Euclidean and a large p approximates Chebycheff distance.    
+#' @param minkp Power of the Minkowski distance. Defaults to 2 (Euclidean distance). Is fixed to 2 for "mahalanobis"
+#' @param cov The covariance matrix for "mahalanobis" distance calculation. If NULL, it is estimated as the sample covariance from the configuration.
+#' @param radpenalty The penalty to be included if the solver looks for points outside the unit sphere (in the respective geometry). Can be boolean or numeric. Defaults to 'FALSE' (0).
 #' @param spline.degree Degree of the spline for ‘mspline’ MDS type
 #' @param spline.intKnots Number of interior knots of the spline for ‘mspline’ MDS type
 #' @param ncores number of cores for parallelization (currently only for "SQG-DE").
@@ -126,13 +129,17 @@
 #' 
 #' @keywords clustering multivariate
 #' @export
-copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,nu), type="ratio", ties="primary", weightmat=1-diag(nrow(delta)),  ndim = 2, init=NULL, stressweight=0.975,cordweight=0.025,q=1,minpts=ndim+1, epsilon = max(10,max(delta)), dmax = NULL, rang, optimmethod=c("NelderMead","Newuoa","BFGS","SANN","hjk","solnl","solnp","subplex","snomadr","hjk-Newuoa","hjk-BFGS","BFGS-hjk","Newuoa-hjk","cmaes","direct","direct-Newuoa","direct-BFGS","genoud","gensa"), verbose = 0, scale = c("sd","rmsq","proc","none"), normed=TRUE, accuracy = 1e-7, itmax = 10000, stresstype=c("stress-1","stress"), principal = FALSE, minkp=2,  spline.degree = 2, spline.intKnots = 2, ncores = 1, ...)
+copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,nu), type="ratio", ties="primary", weightmat=1-diag(nrow(delta)),  ndim = 2, init=NULL, stressweight=0.975,cordweight=0.025,q=1,minpts=ndim+1, epsilon = max(10,max(delta)), dmax = NULL, rang, optimmethod=c("NelderMead","Newuoa","BFGS","SANN","hjk","solnl","solnp","subplex","snomadr","hjk-Newuoa","hjk-BFGS","BFGS-hjk","Newuoa-hjk","cmaes","direct","direct-Newuoa","direct-BFGS","genoud","gensa"), verbose = 0, scale = c("sd","rmsq","proc","none"), normed=TRUE, accuracy = 1e-7, itmax = 10000, stresstype=c("stress-1","stress"), principal = FALSE, distance = "minkowski", minkp=2, cov = NULL,  spline.degree = 2, spline.intKnots = 2, ncores = 1, radpenalty = TRUE, ...)
 {
     if(inherits(delta,"dist") || is.data.frame(delta)) delta <- as.matrix(delta)
     if(!isSymmetric(delta)) stop("Delta is not symmetric.\n")
     if(inherits(weightmat,"dist") || is.data.frame(weightmat)) weightmat <- as.matrix(weightmat)
     if(!isSymmetric(weightmat)) stop("weightmat is not symmetric.\n")
     ## -- Setup for MDS type
+
+    distance <- match.arg(distance, c("minkowski","mahalanobis"),several.ok = FALSE)  
+    if(distance == "mahalanobis") minkp <- 2
+
     type <- match.arg(type, c("ratio", "interval", "ordinal","mspline","spline"),several.ok = FALSE) 
     trans <- type
     typo <- type
@@ -231,25 +238,30 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
     xold <- xold/enorm(xold)
     dhat2 <- NA
     #labs <- row.names(delta)
-    copsf <- function(x, delta, disobj,r ,ndim,weightmat,stressweight,cordweight, q, minpts,epsilon,rang,scale,normed,init, minkp=minkp,...)
+    copsf <- function(x, delta, disobj,r ,ndim,weightmat,stressweight,cordweight, q, minpts,epsilon,rang,scale,normed,init, distance, minkp, cov, ...)
     {
             #init is used here only for Procrustes 
              if(!is.matrix(x) || dim(x)[1] == 1) x <- matrix(x,ncol=ndim) #changed when added SQG-DE because that uses a matrix with npars columns and one row  
              delta <- delta/enorm(delta,weightmat)
              n <- nrow(delta)
              x <- x/enorm(x)
-             dnew <- as.matrix(dist(x, method="minkowski", p=minkp)) #any minkowski distance
-             dnew <- mkPower(dnew,2) #squared distance
+             if (distance == "minkowski") dnew <- as.matrix(dist(x, method="minkowski", p=minkp)) #any minkowski distance
+            if (distance == "mahalanobis") {
+            mah <- mahaldist(x, cov = cov)
+            #print(mah$cov)  
+            dnew <- mah$D
+            }
+            dnew2 <- mkPower(dnew,2) #squared distance
              #dnew <- sqdist (x) #old, just euclidean
-             e <- as.dist(mkPower(dnew, r)) #was bug prior to 1.12-1
+             e <- as.dist(mkPower(dnew2, r)) #was bug prior to 1.12-1
              dhat2 <<- smacof::transform(e, disobj, w = as.dist(weightmat), normq = 0.5)  ##I use <<- to change this also in the parent environment because the copsf function should only return a scalar for the optimizers but I need the last dhats2 and also delta later on
              dhatt <- dhat2$res 
              dhatd <- structure(dhatt, Size = n, call = quote(as.dist.default(m=b)), class = "dist", Diag = FALSE, Upper = FALSE)   
-             delta <<- as.matrix(dhatd) ##I use <<- to save this also in the parent environment
-             rnew <- sum (weightmat * delta * mkPower (dnew, r))
-             nnew <- sum (weightmat * mkPower (dnew,  2*r))
+             delta <<- as.matrix(dhatd)/ enorm(as.matrix(dhatd), weightmat) ##I use <<- to save this also in the parent environment
+             rnew <- sum (weightmat * delta * mkPower (dnew2, r))
+             nnew <- sum (weightmat * mkPower (dnew2,  2*r))
              anew <- rnew / nnew
-             stressi <- 1 - 2 * anew * rnew + (anew ^ 2) * nnew
+             stressi <- max(1 - 2 * anew * rnew + (anew ^ 2) * nnew,0)
              if(stresstype=="stress-1") stressi <- sqrt(stressi)
              if(scale=="none") x <- x 
              if(scale=="sd") #scales config to sd=1 for most spread dimension before cordillera
@@ -271,13 +283,18 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
              if(normed) {
                         struc <- corrd$normed
                        }
-             ic <- stressweight*stressi - cordweight*struc
-             if(verbose>1) cat("copstress =",ic,"mdsloss =",stressi,"OC =",struc,"minpts=",minpts,"kappa =",kappa,"lambda =",lambda,"nu=",nu,"\n")
+           ic <- stressweight*stressi - cordweight*struc
+           pen <- 0
+           radpenalty <- radpenalty*1
+           if(isTRUE(radpenalty>0)) pen <- radpenalty #decide what is a good  value here.
+           radpen <- pen*(max(0,normval-1)^minkp) ##inscribed sphere hinge penalty in the respective minkowski geometry
+           ic <- ic + radpen 
+           if(verbose>1) cat("copstress =",ic,"mdsloss =",stressi,"OC =",struc,"minpts=",minpts,"kappa =",kappa,"lambda =",lambda,"nu=",nu,"\n")
              ic
            }
     if(verbose>1) cat("Starting Minimization with",optimmethod,":\n")
     if(optimmethod=="Newuoa") {
-         suppressWarnings(optimized <- minqa::newuoa(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed, init=init, minkp=minkp),control=list(maxfun=itmax,rhoend=accuracy,iprint=verbose-2),...))
+         suppressWarnings(optimized <- minqa::newuoa(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed, init=init, distance = distance, minkp=minkp, cov=cov),control=list(maxfun=itmax,rhoend=accuracy,iprint=verbose-2),...))
          itel <- optimized$feval
          ovalue <-optimized$fval
          #optimized <- nloptr::newuoa(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,n=n,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init),control=list(maxfun=itmax,rhoend=accuracy,iprint=verbose-2),...)
@@ -287,7 +304,7 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
      }
     if(optimmethod=="direct") {
           xold <- as.vector(xold)
-          optimized <- nloptr::direct(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),lower=rep(5*min(xold),length(xold)),upper=rep(5*max(xold),length(xold)),nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
+          optimized <- nloptr::direct(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),lower=rep(-1,length(xold)),upper=rep(1,length(xold)),nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
  #        optimized <- nloptr::direct(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,#n=n,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=),#lower=rep(5*min(xold),length(xold)),upper=rep(5*max(xold),length(xold)), nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- optimized$iter
@@ -300,19 +317,19 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
         npart <- length(xold)
         if(ncores>1)  ptype <- "PSOCK" else ptype <- "none"
         sqgde_control <- graDiEnt::GetAlgoParams(n_params=length(xold), n_cores_use = ncores, init_center=xold, return_trace=TRUE, purify=10, stop_tol=accuracy, n_particles=npart, n_iter=itmax/npart, parallel_type = ptype) 
-        optimized <- graDiEnt::optim_SQGDE(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control_params=sqgde_control,...)
+        optimized <- graDiEnt::optim_SQGDE(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control_params=sqgde_control,...)
        xnew <- matrix(optimized$solution,ncol=ndim)
        ovalue <-optimized$weight
        itel <- sum(is.finite(optimized$weights_trace))
        }
         if(optimmethod=="direct-Newuoa") {
          xold <- as.vector(xold)
-         optimized1 <- nloptr::direct(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),lower=rep(5*min(xold),length(xold)),upper=rep(5*max(xold),length(xold)),nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
+         optimized1 <- nloptr::direct(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),lower=rep(-1,length(xold)),upper=rep(1,length(xold)),nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
          xnew <- optimized1$par
          itel1 <- optimized1$iter
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
+         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
          itel <- itel1+optimized$feval
          ovalue <-optimized$fval
          #optimized <- nloptr::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,n=n,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init),nl.info=isTRUE(verbose>2),control=list(maxeval=itmaxreduced,xtol_rel=accuracy),...)
@@ -322,43 +339,43 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
          }
          if(optimmethod=="direct-BFGS") {
          xold <- as.vector(xold)
-         optimized1 <- nloptr::direct(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),lower=rep(5*min(xold),length(xold)),upper=rep(5*max(xold),length(xold)),nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
+         optimized1 <- nloptr::direct(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),lower=rep(-1,length(xold)),upper=rep(1,length(xold)),nl.info=isTRUE(verbose>1),control=list(maxeval=itmax,xtol_rel=accuracy),...)
          xnew <- matrix(optimized1$par,ncol=ndim)
          itel1 <- optimized1$iter
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         optimized <- optim(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),method="BFGS",control=list(maxit=itmaxreduced,trace=0,reltol=accuracy),...)
+         optimized <- optim(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),method="BFGS",control=list(maxit=itmaxreduced,trace=0,reltol=accuracy),...)
          xnew <- optimized$par
          itel <- itel1+optimized$counts[[1]]
          ovalue <-optimized$val
      }
        if(optimmethod=="genoud") {
-         optimized <- rgenoud::genoud(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),starting.values=as.vector(xold),nvars=length(xold),print.level=verbose,...)
+         optimized <- rgenoud::genoud(function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),starting.values=as.vector(xold),nvars=length(xold),print.level=verbose,...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- optimized$generations
          ovalue <-optimized$value
      }
        if(optimmethod=="gensa") {
-         optimized <- GenSA::GenSA(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),lower=rep(5*min(xold),length(xold)),upper=rep(5*max(xold),length(xold)),control=list(max.call=itmax,verbose=isTRUE(verbose>1),smooth=FALSE),...)
+         optimized <- GenSA::GenSA(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),lower=rep(-1,length(xold)),upper=rep(1,length(xold)),control=list(max.call=itmax,verbose=isTRUE(verbose>1),smooth=FALSE),...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- optimized$counts
          ovalue <-optimized$value
      }
     if(optimmethod=="cmaes") {
          xold <- as.vector(xold)
-         optimized <- cmaes::cma_es(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxit=itmax),...)
+         optimized <- cmaes::cma_es(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxit=itmax),...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- optimized$counts[1]
          ovalue <-optimized$value
     }
      if(optimmethod=="cmaes-Newuoa") {
          xold <- as.vector(xold)
-         optimized1 <- cmaes::cma_es(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxit=itmax),...)
+         optimized1 <- cmaes::cma_es(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxit=itmax),...)
          xnew <- matrix(optimized1$par,ncol=ndim)
          itel1 <- optimized1$counts[1]
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
+         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- itel1+optimized$feval
          ovalue <-optimized$fval
@@ -368,44 +385,44 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
          #ovalue <-optimized$value
      }
      if(optimmethod=="Newuoa-cmaes") {
-          suppressWarnings(optimized1 <- minqa::newuoa(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfun=itmax,rhoend=accuracy,iprint=verbose-2),...))
+          suppressWarnings(optimized1 <- minqa::newuoa(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfun=itmax,rhoend=accuracy,iprint=verbose-2),...))
          #optimized1 <- nloptr::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,n=n,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init),nl.info=isTRUE(verbose>2),control=list(maxeval=itmax,xtol_rel=accuracy),...)
          xnew <- optimized1$par
          itel1 <- optimized1$feval
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         optimized <- cmaes::cma_es(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxit=itmaxreduced),...)
+         optimized <- cmaes::cma_es(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxit=itmaxreduced),...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- optimized$counts[1]+itel1
          ovalue <-optimized$value
      }
      if(optimmethod=="NelderMead") {
-         optimized <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxit=itmax,trace=0,reltol=accuracy),...)
+         optimized <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxit=itmax,trace=0,reltol=accuracy),...)
          xnew <- optimized$par
          itel <- optimized$counts[[1]]
          ovalue <-optimized$val 
      }
     if(optimmethod=="BFGS") {
-         optimized <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),method="BFGS",control=list(maxit=itmax,trace=0,reltol=accuracy),...)
+         optimized <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),method="BFGS",control=list(maxit=itmax,trace=0,reltol=accuracy),...)
          xnew <- optimized$par
          itel <- optimized$counts[[1]]
          ovalue <-optimized$val 
      }
     if(optimmethod=="SANN") {
-         optimized <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),method="SANN",control=list(maxit=itmax,trace=0,reltol=accuracy),...)
+         optimized <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),method="SANN",control=list(maxit=itmax,trace=0,reltol=accuracy),...)
          xnew <- optimized$par
          itel <- optimized$counts[[1]]
          ovalue <-optimized$val 
      }
      if(optimmethod=="hjk") {
-         optimized <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfeval=itmax),...)
+         optimized <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfeval=itmax),...)
          xnew <- optimized$par
          itel <- optimized$feval
          ovalue <-optimized$value 
      }
     if(optimmethod=="hjk-Newuoa") { #twostep1
          #cat("Before HJK Iterations:", itmax,"\n")
-         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfeval=itmax),...)
+         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfeval=itmax),...)
          xnew <- optimized1$par
          itel1 <- optimized1$feval
          #cat("OpVal after HJK:",optimized1$value,"\n")
@@ -413,7 +430,7 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
          #cat("Before Newuoa Iterations:", itmaxreduced,"\n")
-         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
+         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- itel1+optimized$feval
          ovalue <-optimized$fval
@@ -429,34 +446,34 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
          #cat("OpVal after all:",ovalue,"\n")
      }
     if(optimmethod=="hjk-BFGS") { #twostep2
-         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfeval=itmax,trace=0),...)
+         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfeval=itmax,trace=0),...)
          xnew <- optimized1$par
          itel1 <- optimized1$feval
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         optimized <- optim(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),method="BFGS",control=list(maxit=itmaxreduced,trace=0,reltol=accuracy),...)
+         optimized <- optim(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init, distance = distance, minkp=minkp, cov=cov),method="BFGS",control=list(maxit=itmaxreduced,trace=0,reltol=accuracy),...)
          xnew <- optimized$par
          itel <- itel1+optimized$counts[[1]]
          ovalue <-optimized$val
      }
      if(optimmethod=="BFGS-hjk") { #twostep6
-         optimized1 <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),method="BFGS",control=list(maxit=itmax,trace=0),...)
+         optimized1 <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),method="BFGS",control=list(maxit=itmax,trace=0),...)
          xnew <- optimized1$par
          itel1 <- optimized1$counts[[1]]
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         optimized <- dfoptim::hjk(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfeval=itmaxreduced,trace=0,tol=accuracy),...)
+         optimized <- dfoptim::hjk(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfeval=itmaxreduced,trace=0,tol=accuracy),...)
          xnew <- optimized$par
          itel <- itel1+optimized$feval
          ovalue <-optimized$val
      }
      if(optimmethod=="BFGS-Newuoa") { #twostep5
-         optimized1 <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),method="BFGS",control=list(maxfeval=itmax,trace=0),...)
+         optimized1 <- optim(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),method="BFGS",control=list(maxfeval=itmax,trace=0),...)
          itel1 <- optimized1$counts[[1]]
          xnew <- optimized1$par
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
+         suppressWarnings(optimized <- minqa::newuoa(xnew,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfun=itmaxreduced,rhoend=accuracy,iprint=verbose-2),...))
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- itel1+optimized$feval
          ovalue <-optimized$fval
@@ -466,23 +483,23 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
          #ovalue <-optimized$value
      }
         if(optimmethod=="hjk-solnl") {#twostep3
-         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfeval=itmax,trace=0),...)
+         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfeval=itmax,trace=0),...)
          xnew <- optimized1$par
          itel1 <- optimized1$feval
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         optimized <- NlcOptim::solnl(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),maxnFun=itmaxreduced,tolFun=accuracy,...)
+         optimized <- NlcOptim::solnl(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),maxnFun=itmaxreduced,tolFun=accuracy,...)
          xnew <- optimized$par
          itel <- itel1+optimized$counts[[1]]
          ovalue <-optimized$fn
      }
       if(optimmethod=="hjk-subplex") {#twostep4
-         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxfeval=itmax,trace=0),...)
+         optimized1 <- dfoptim::hjk(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxfeval=itmax,trace=0),...)
          xnew <- optimized1$par
          itel1 <- optimized1$feval
          itmaxreduced <- itmax-itel1
          if(itel1>itmax) itmaxreduced <- 0.1*itmax
-         optimized <- subplex::subplex(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxit=itmaxreduced,reltol=accuracy),...)
+         optimized <- subplex::subplex(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxit=itmaxreduced,reltol=accuracy),...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- itel1+optimized$count
          ovalue <-optimized$value
@@ -494,7 +511,7 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
     #     ovalue <-optimized$residual 
     # }
      if(optimmethod=="solnl") {
-         optimized <- NlcOptim::solnl(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),maxnFun=itmax,tolFun=accuracy,...)
+         optimized <- NlcOptim::solnl(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),maxnFun=itmax,tolFun=accuracy,...)
          xnew <- optimized$par
          itel <- optimized$counts[[1]]
          ovalue <-optimized$fn 
@@ -506,13 +523,13 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
      ##     ovalue <-optimized$value 
      ## }
     if(optimmethod=="solnp") {
-         optimized <- Rsolnp::solnp(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(outer.iter=itmax,trace=0,tol=accuracy),...)
+         optimized <- Rsolnp::solnp(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(outer.iter=itmax,trace=0,tol=accuracy),...)
          xnew <- matrix(optimized$pars,ncol=ndim)
          itel <- optimized$nfuneval
          ovalue <-utils::tail(optimized$values,1) 
      }
      if(optimmethod=="subplex") {
-         optimized <- subplex::subplex(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp),control=list(maxit=itmax,reltol=accuracy),...)
+         optimized <- subplex::subplex(xold,function(par) copsf(par,delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov),control=list(maxit=itmax,reltol=accuracy),...)
          xnew <- matrix(optimized$par,ncol=ndim)
          itel <- optimized$count
          ovalue <-optimized$value 
@@ -520,9 +537,9 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
     if(optimmethod=="snomadr") {
         copsf2 <- function(x,params)
         {
-        copsf(x,delta=params[[1]],disobj=params[[2]],r=params[[3]],n=params[[4]],ndim=params[[5]],weightmat=params[[6]],stressweight=params[[7]],cordweight=params[[8]],q=params[[9]],minpts=params[[10]],epsilon=params[[11]],rang=params[[12]],scale=params[[13]],normed=params[[14]],init=params[[15]],minkp=params[[16]])
+        copsf(x,delta=params[[1]],disobj=params[[2]],r=params[[3]],n=params[[4]],ndim=params[[5]],weightmat=params[[6]],stressweight=params[[7]],cordweight=params[[8]],q=params[[9]],minpts=params[[10]],epsilon=params[[11]],rang=params[[12]],scale=params[[13]],normed=params[[14]],init=params[[15]],distance = params[[16]], minkp=params[[17]], cov=params[[18]])
         }      
-       params <- list(delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,minkp=minkp)
+       params <- list(delta=delta,disobj=disobj,r=r,ndim=ndim,weightmat=weightmat,stressweight=stressweight,cordweight=cordweight,q=q,minpts=minpts,epsilon=epsilon,rang=rang,scale=scale,normed=normed,init=init,distance = distance, minkp=minkp, cov=cov)
         optimized <- crs::snomadr(copsf2,params=params,n=dim(xold)[1],x0=xold,print.output=isTRUE(verbose-2>0),...)
          xnew <- optimized$solution
          itel <- optimized$iterations
@@ -548,11 +565,17 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
                                         #     }
      xnew <- xnew/enorm(xnew)
      rownames(delta) <- labos
-                                        #dnew <- sqdist (xnew)
-     dnew <- as.matrix(dist(xnew, method = "minkowski", p = minkp))
-     dnew <- mkPower(dnew,2)
-     rnew <- sum (weightmat * delta * mkPower (dnew, r))
-     nnew <- sum (weightmat * mkPower (dnew,  2*r))
+     #dnew <- sqdist (xnew)
+     covnew <- cov
+     if (distance == "minkowski") dnew <- as.matrix(dist(xnew, method="minkowski", p=minkp)) #any minkowski distance
+     if (distance == "mahalanobis") {
+         mah <- mahaldist(xnew, cov=cov)
+         dnew <- mah$D
+         covnew <- mah$cov
+     }
+     dnew2 <- mkPower(dnew,2)
+     rnew <- sum (weightmat * delta * mkPower (dnew2, r))
+     nnew <- sum (weightmat * mkPower (dnew2,  2*r))
      anew <- rnew / nnew
      stress.m  <- snew <- 1 - 2 * anew * rnew + (anew ^ 2) * nnew
      stress <- sqrt(stress.m)
@@ -564,7 +587,7 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
      #doutm <- (2*sqrt(sqdist(xnew)))^kappa  #fitted powered euclidean distance but times two
      #doutm <- as.matrix(dist(xnew)^kappa)
      #minkd <- as.matrix(dist(xnew, method="minkowski", p=minkp)) 
-     doutm <- mkPower(dnew,r)
+     doutm <- mkPower(dnew,2*r)
      #deltam <- delta
      #deltaorigm <- deltaorig
      #deltaoldm <- deltaold
@@ -621,7 +644,9 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
     out$stressweight <- stressweight
     out$cordweight <- cordweight
     out$optimethod <- optimmethod
-    out$minkowski <- minkp
+    out$distance <- distance
+    out$minkp <- minkp
+    out$cov <- covnew
     #out$typo <- typo
     #out$nobj <- dim(out$conf)[1]
     class(out) <- c("copsc","cops","smacofP","smacofB","smacof")
