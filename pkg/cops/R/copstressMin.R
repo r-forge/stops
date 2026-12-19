@@ -246,7 +246,9 @@ copstressMin <- function (delta, kappa=1, lambda=1, nu=1, theta=c(kappa,lambda,n
              if(!is.matrix(x) || dim(x)[1] == 1) x <- matrix(x,ncol=ndim) #changed when added SQG-DE because that uses a matrix with npars columns and one row  
              delta <- delta/enorm(delta,weightmat)
              n <- nrow(delta)
-             x <- x/enorm(x)
+             normval <- enorm(x)
+             if(normval < 1e-12) normval <- Inf
+             x <- x/normval
              if (distance == "minkowski") dnew <- as.matrix(dist(x, method="minkowski", p=minkp)) #any minkowski distance
             if (distance == "mahalanobis") {
             mah <- mahaldist(x, cov = cov)

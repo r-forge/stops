@@ -1,8 +1,8 @@
 #' Local Power Stress MDS either as self-organizing or not
 #'
-#' A local version of power stress MDS (POST-)MDS by quasi-majorization with ratio, interval and spline optimal scaling for dissimilarities and optional power transformations. This marries POST-MDS with the local multidimensional scaling idea of Venna and Karski (2006). It works like this: Find an initial weight matrix where w_ij(X^0)=0 if d_ij(X^0)> tau and delta_ij > tau, w_ij(X^0)= rho if d_ij(X^0)> tau and delta_ij <= tau, w_ij(X^0)= 1-rho if d_ij(X^0)<= tau and delta_ij > tau, w_ij(X^0)=1 if d_ij(X^0)<= tau and delta_ij <= tau.
-#' 
-#' Then fit a POST-MDS with these weights. Then in each successive iteration step, the weightmat is recalculated so that w_ij(X^(n+1))=0 if d_ij(X^(n+1))> tau and delta_ij > tau, w_ij(X^(n+1))= rho if d_ij(X^(n+1))> tau and delta_ij <= tau, w_ij(X^(n+1))= 1-rho if d_ij(X^(n+1))<= tau and delta_ij > tau, w_ij(X^(n+1))=1 if d_ij(X^(n+1))<= tau and delta_ij <= tau.
+#' A local version of power stress MDS (POST-)MDS with ratio, interval and spline optimal scaling for dissimilarities and optional power transformations. This marries POST-MDS with the local multidimensional scaling idea of Venna and Karski (2006). It works like this: Find an initial weight matrix where w_ij(X^0)=0 if d_ij(X^0)> tau and delta_ij > tau, w_ij(X^0)= rho if d_ij(X^0)> tau and delta_ij <= tau, w_ij(X^0)= 1-rho if d_ij(X^0)<= tau and delta_ij > tau, w_ij(X^0)=1 if d_ij(X^0)<= tau and delta_ij <= tau. Then fit a POST-MDS with these weights. Then in each successive iteration step, the weightmat is recalculated so that w_ij(X^(n+1))=0 if d_ij(X^(n+1))> tau and delta_ij > tau, w_ij(X^(n+1))= rho if d_ij(X^(n+1))> tau and delta_ij <= tau, w_ij(X^(n+1))= 1-rho if d_ij(X^(n+1))<= tau and delta_ij > tau, w_ij(X^(n+1))=1 if d_ij(X^(n+1))<= tau and delta_ij <= tau.
+#'
+#' This is optimized by the SHMACOF (Rusch, 2027, in preparation), an improved versionof Q-SMACOF (Rusch, 2025)  
 #' 
 #' If rho = 0, this is eCLPCA/SPMDS see \code{\link[smacofx]{spmds}}.
 #'
@@ -142,8 +142,8 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     xstart <- xold
     xold <- xold / enorm (xold) #explicit normalization of output
     nn <- diag (n)
-    dold <- sqdist (xold) #squared distances
-    doldpow <- mkPower(dold, kappa / 2)# distances^kappa
+    dold <- sqdist (xold) #dold is the squared distances!
+    doldpow <- mkPower(dold, kappa / 2)# distances^kappa = sqdist^kappa/2
    
 
     ## --- Make local weightmat 
@@ -154,7 +154,7 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
    ## diag(lweightmat) <- 0   ## sanitizing
    ## lweightmat[!is.finite(lweightmat)] <- 0  ## all infinite or NA weights get a weight of 0  
 
-    
+    lweightmat <- weightmat ## inital step is full weightmat    
     ##first optimal scaling
     eold <- as.dist(mkPower(dold,r))
     dhat <- smacof::transform(eold, disobj, w = as.dist(lweightmat), normq = normi)
@@ -162,7 +162,6 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     dhatd <- structure(dhatt, Size = n, call = quote(as.dist.default(m=b)), class = "dist", Diag = FALSE, Upper = FALSE)
     delta <- as.matrix(dhatd)
 
-    lweightmat <- weightmat ## inital step is full weightmat
     delta <- delta/enorm(delta,lweightmat)
     
     ## first stress
@@ -171,11 +170,15 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
     aold <- rold / nold
     sold <- 1 - 2 * aold * rold + (aold ^ 2) * nold
     tracev <- NULL
-    if(isTRUE(traceIt)) tracev <- rep(NA,itmax)
-
+    if(isTRUE(traceIt))
+    {
+        tracev <- traceinf <- rep(NA,itmax)
+    } 
+    sbest <- sold
+    xbest <- xold
     ## Optimizing
     ## Loop Logic for iteration i: X^(i)|W^(i-1) -> W^(i)|X^(i) -> stress^(i) -> X^(i+1)|W^(i) -> etc.
-    
+    ## TO DO: track the minimum.  
     repeat {
       if(tau <= min(doldpow[lower.tri(doldpow)]) && min(delta[lower.tri(delta)])) stop("Current tau is lower than the smallest fitted distance and the smallest delta (therefore all distances are set to 0). Increase tau.")
       p1 <- mkPower (dold, r - 1)
@@ -193,7 +196,7 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
       }
       xnew <- my %*% xold
       xnew <- xnew / enorm (xnew)
-      dnew <- sqdist (xnew)
+      dnew <- sqdist (xnew) #square distances
       dnewpow <- mkPower(dnew,kappa/2)
       
       ### We now reset the weight matrix, so it is possible that a w_{ij} can change from 0 to >0 again
@@ -246,11 +249,21 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
           "\n"
         )
       }
-      if(isTRUE(traceIt)) tracev[itel] <- snew
-      if ((itel == itmax) || (abs(sold - snew) < acc)) #new
+      ##tracking the infimum
+     if(snew < sbest)
       {
-       if(sold < snew) itel <- itel-1
-       snew <- min(sold,snew) #to make sure we use the lowest stress as it is quasi majorization and sold might be < snew at this point
+          sbest <- snew
+          xbest <- xnew
+      }    
+      if(isTRUE(traceIt))
+      {
+          tracev[itel] <- snew
+          traceinf[itel] <- sbest
+      }
+      if ((itel == itmax) || (abs(sold - snew) < acc))
+      {
+       #if(sold < snew) itel <- itel-1
+       #snew <- min(sold,snew) #to make sure we use the lowest stress as it is quasi majorization and sold might be < snew at this point
        break ()
       }    
       itel <- itel + 1
@@ -259,6 +272,7 @@ lpostmds <- function (delta, lambda=1, kappa=1, nu=1, tau = NULL, rho = 0, type=
       sold <- snew
       aold <- anew
     }
+    xnew <- xbest #using the tracked infimum value
     xnew <- xnew/enorm(xnew)
     ## relabeling as they were removed in the optimal scaling
     rownames(delta) <- labos

@@ -34,10 +34,13 @@ copstressMin(
   itmax = 10000,
   stresstype = c("stress-1", "stress"),
   principal = FALSE,
+  distance = "minkowski",
   minkp = 2,
+  cov = NULL,
   spline.degree = 2,
   spline.intKnots = 2,
   ncores = 1,
+  radpenalty = TRUE,
   ...
 )
 
@@ -69,10 +72,13 @@ copsc(
   itmax = 10000,
   stresstype = c("stress-1", "stress"),
   principal = FALSE,
+  distance = "minkowski",
   minkp = 2,
+  cov = NULL,
   spline.degree = 2,
   spline.intKnots = 2,
   ncores = 1,
+  radpenalty = TRUE,
   ...
 )
 
@@ -104,10 +110,13 @@ copStressMin(
   itmax = 10000,
   stresstype = c("stress-1", "stress"),
   principal = FALSE,
+  distance = "minkowski",
   minkp = 2,
+  cov = NULL,
   spline.degree = 2,
   spline.intKnots = 2,
   ncores = 1,
+  radpenalty = TRUE,
   ...
 )
 }
@@ -162,13 +171,19 @@ copStressMin(
 
 \item{principal}{If ‘TRUE’, principal axis transformation is applied to the final configuration.}
 
-\item{minkp}{Power of the Minkowski distance. Defaults to 2 (Euclidean distance).}
+\item{distance}{Distance used in the configuration. Can be "minkowski" (default; standard MDS) or "mahalanobis" (for metric learning). Option "minkowski" allows to set the power with 1 corresponding to Manhattan, 2 to Euclidean and a large p approximates Chebycheff distance.}
+
+\item{minkp}{Power of the Minkowski distance. Defaults to 2 (Euclidean distance). Is fixed to 2 for "mahalanobis"}
+
+\item{cov}{The covariance matrix for "mahalanobis" distance calculation. If NULL, it is estimated as the sample covariance from the configuration.}
 
 \item{spline.degree}{Degree of the spline for ‘mspline’ MDS type}
 
 \item{spline.intKnots}{Number of interior knots of the spline for ‘mspline’ MDS type}
 
 \item{ncores}{number of cores for parallelization (currently only for "SQG-DE").}
+
+\item{radpenalty}{The penalty to be included if the solver looks for points outside the unit sphere (in the respective geometry). Can be boolean or numeric. Defaults to 'FALSE' (0).}
 
 \item{...}{additional arguments to be passed to the optimization procedure}
 }
@@ -201,7 +216,9 @@ A copsc object (inheriting from smacofP). A list with the components
         \item stressweight, cordweight: the weights of the stress and OC respectively (v_1 and v_2)
         \item optimmethod: The solver used 
         \item type: the type of MDS fitted
-        \item minkowski: the power of the minkowski distance fitted in the configuration.
+        \item distance: the type of distance fitted in the configuration
+        \item minkp: the power of the minkowski distance fitted in the configuration (2 for mahalanobis).
+        \item cov: the covariance matrix if mahalanobis distances were used (NULL for minkowski)
 }
 }
 \description{

@@ -44,9 +44,9 @@
 #' @param spline.degree Degree of the spline for ‘mspline’ MDS type
 #' @param spline.intKnots Number of interior knots of the spline for ‘mspline’ MDS type
 #' @param ncores number of cores for parallelization (currently only for "SQG-DE").
-#' @param barrier A barrier penalty term included in the loss to make sure that each row in X has at least one non-zero weight for any distance. Can be boolean or numeric. Defaults to 'TRUE' (1).
+#' @param barrier A barrier penalty term included in the loss to make sure that each row in X has at least one non-zero weight for any distance. Can be boolean or numeric. Defaults to 'TRUE' (1). The barrier can also be used as a diagnostic for whether tau is too small, e.g., if the final stress is greater the barrier value or over the iterations the copstress stays above the barrier, then the solver has difficulties to place points so that the fitted distances are smaller tau.
 #' @param radpenalty The penalty to be included if the solver looks for point soutside the unit sphere (in the respective geometry). Can be boolean or numeric. Defaults to 'FALSE' (0).
-#' @param olreflection A boolean flag controlling whether if outliers in X are detected, should they be projected back into the sphere. This being 'TRUE' is useful if some solvers are aggressively setting many weights for one row in X to 0 and moving them away from its neighbours. We then project the point back to the point with the closest delta_{ij} and jitter. This typically decreases both stress and OC. The resulting configuration is then often not optimal but more sensible for manifold learning.   
+#' @param olreflection A boolean flag controlling whether if outliers in X are detected, should they be projected back into the sphere. This being 'TRUE' is useful if some solvers are aggressively setting many weights for one row in X to 0 and moving them away from its neighbours. We then project the point back to the point with the closest delta_ij and jitter it. This typically decreases both stress and OC and keeps the neighbourhood more intact. The resulting configuration is then often not optimal but more sensible for manifold learning.   
 #' @param ... additional arguments to be passed to the optimization procedure
 #'
 #' @return A lcops object (inheriting from copsc). A list with the components
@@ -119,7 +119,7 @@
 #' 
 #' @import cordillera 
 #' @importFrom utils tail
-#' @importFrom stats dist as.dist optim sd
+#' @importFrom stats dist as.dist optim sd lm
 #' @importFrom dfoptim hjkb
 #' @importFrom NlcOptim solnl
 #' @importFrom Rsolnp solnp
@@ -293,7 +293,7 @@ localcops <- function (delta, kappa=1, lambda=1, nu=1, tau = NULL, rho = 0, thet
 
              ##mahalanobis changes distance values a lot, need to think about what this means for tau. It needs to be scaled up probably 
              ## adjustment of tau for the scale of delta 
-             scalelm <- lm(as.numeric(delta)~ -1 + as.numeric(dnew2r))
+             scalelm <- stats::lm(as.numeric(delta)~ -1 + as.numeric(dnew2r))
              if(verbose>4) cat(paste("Factor for tau scaling:", coef(scalelm),"\n"))
         
               ## --- Make local weightmat based on dnew^{2*r} 
@@ -611,7 +611,7 @@ localcops <- function (delta, kappa=1, lambda=1, nu=1, tau = NULL, rho = 0, thet
     }
     ### outlier reflection 
      if(olreflection) {
-      mirrind <- detect_ol(xnew)
+      mirrind <- detect_ol(xnew, ndim=ndim)
       if(length(mirrind) > 0) {
       mirrdelt <- delta[mirrind,,drop=FALSE]
       mirrdelt[mirrdelt<=0] <- Inf

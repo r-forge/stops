@@ -33,7 +33,10 @@ importFrom(Rsolnp,solnp)
 importFrom(analogue,distance)
 importFrom(cmaes,cma_es)
 importFrom(crs,snomadr)
-importFrom(dfoptim,hjk)
+importFrom(dfoptim,
+  hjk,
+  hjkb
+)
 importFrom(graDiEnt,
   GetAlgoParams,
   optim_SQGDE
@@ -66,7 +69,12 @@ importFrom(smacofx,
 importFrom(stats,
   as.dist,
   coef,
+  cov,
   dist,
+  lm,
+  mad,
+  mahalanobis,
+  median,
   optim,
   quantile,
   runif,
