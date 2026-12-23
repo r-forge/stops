@@ -1,6 +1,10 @@
+Version 1.28-0
+
+- Moved all eCLPCA variants to use SHMACOF.
+
 Version 1.27-0
 
-- Changed multiscale to use delta^kappa instead of log(delta) as it is a better approximation. We may later decide if we want to allow for other optimal scaling in multiscale. Changed print default digits to 4L. Added splines and ordinal optimal sclaing to sammonmap, elscal and alscal. Updated docs. 
+- Changed multiscale to use delta^kappa instead of log(delta) as it is a better approximation. We may later decide if we want to allow for other optimal scaling in multiscale. Changed print default digits to 4L. Added splines and ordinal optimal scaling to sammonmap, elscal and alscal. Updated docs. 
 
 Version 1.26-0
 
